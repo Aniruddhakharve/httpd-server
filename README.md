@@ -164,10 +164,9 @@ httpd-server/
 │
 └── screenshots/
     ├── httpd-status.png
-    ├── apache-configuration.png
-    ├── firewall-configuration.png
-    ├── local-website-access.png
-    ├── ngrok-tunnel.png
+    ├── apache-config.png
+    ├── firewall-config.png
+    ├── website-local-access.png
     └── ngrok-public-access.png
 ```
 
@@ -451,28 +450,31 @@ This project provided hands-on experience with the following Linux System Admini
 
 ## Screenshots & Demonstration
 
-Practical screenshots will be maintained in the `screenshots/` directory.
+The following screenshots capture the key stages of the Apache HTTPD deployment, configuration, and public access workflow.
 
-| Screenshot | Description |
-|---|---|
-| HTTPD Service | Apache service running successfully |
-| Apache Configuration | Custom listening port and DocumentRoot |
-| Firewall Configuration | HTTP traffic allowed through firewalld |
-| Local Website | Static website accessed using the Linux server IP |
-| Ngrok Tunnel | Active ngrok tunnel and forwarding URL |
-| Public Website | Website accessed through the public HTTPS URL |
+### 1. Apache HTTPD Service Status
 
-### Website Preview
+![HTTPD Service Status](screenshots/httpd-status.png)
 
-<!-- Add your actual website screenshot here after completing the lab. -->
+### 2. Apache HTTPD Configuration
 
-<!-- ![Website Preview](screenshots/local-website-access.png) -->
+![Apache Configuration](screenshots/apache-config.png)
+
+### 3. Firewall Configuration
+
+![Firewall Configuration](screenshots/firewall-config.png)
+
+### 4. Website Hosted Locally on Linux
+
+![Local Website Access](screenshots/website-local-access.png)
+
+### 5. Public Website Access Through Ngrok
+
+![Ngrok Public Access](screenshots/ngrok-public-access.png)
 
 ### End-to-End Demo
 
-After recording your browser demonstration, save it as `screenshots/httpd-ngrok-demo.gif` and uncomment the following line:
-
-<!-- ![Apache HTTPD and Ngrok Demo](screenshots/httpd-ngrok-demo.gif) -->
+An optional browser demonstration can be added later as `screenshots/httpd-ngrok-demo.gif`.
 
 ---
 
