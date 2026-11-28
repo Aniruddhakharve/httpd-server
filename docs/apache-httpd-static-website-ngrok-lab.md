@@ -157,7 +157,7 @@ A single page view is usually **several** requests: the HTML first, then every C
 | Linux machine | RHEL 9/10, CentOS Stream 9/10, or Fedora. A VM is ideal. |
 | Privileges | `root`, or a user with `sudo` rights |
 | Internet access | To download packages and to reach ngrok |
-| Static website | HTML, CSS, JavaScript, and images. You will create a sample site in this lab. |
+| Static website | The prepared Northstar website files for Section 11. Section 6 demonstrates how to deploy an existing static website archive. |
 | A browser | On the host system or on another machine on the same network |
 | A second network | A phone on mobile data is perfect for testing the public ngrok URL |
 | ngrok account | Free account at <https://ngrok.com/> (created in [Section 10](#10-installing-and-configuring-ngrok)) |
@@ -446,7 +446,7 @@ Press `Ctrl+C` to stop.
 ## 5. Understanding and Modifying httpd.conf
 
 > [!NOTE]
-> **How Sections 5 to 9 fit together.** They build on each other on a single machine. Section 5.2 changes the port to **8080** and Section 5.3 changes the DocumentRoot to **/var/www/mywebsite**. Keep these changes for Sections 6 to 9. [Section 11](#11-complete-end-to-end-practical-lab) is a clean, start-to-finish run on a fresh machine and uses `/var/www/company-website`.
+> **How Sections 5 to 9 fit together.** They build on each other on a single machine. Section 5.2 changes the port to **8080** and Section 5.3 changes the DocumentRoot to **/var/www/mywebsite**. Keep these changes for Sections 6 to 9. Section 6 is a separate exercise for deploying an existing static website. [Section 11](#11-complete-end-to-end-practical-lab) is the end-to-end deployment of the prepared Northstar website, using the directory that contains its `index.html` (shown as `/var/www/html` in the example).
 
 > [!TIP]
 > Before editing any file, make a backup that preserves permissions and the SELinux context:
@@ -760,287 +760,186 @@ The rule of thumb for administrators: **global defaults in `httpd.conf`, everyth
 ---
 ## 6. Hosting a Static Website
 
-In this section you create a small website with HTML, CSS, JavaScript, and an image, set ownership and permissions, and serve it from `/var/www/mywebsite` on port 8080.
+This section demonstrates how to host an **existing static website** with Apache. You do not need to write a new `index.html`, stylesheet, JavaScript file, or image for this exercise. Use a website archive that already contains its HTML page and supporting assets. The example below deploys the files to `/var/www/mywebsite` on port 8080.
 
-### 6.1 Step 1. Create the website directory
-
-```bash
-sudo mkdir -p /var/www/mywebsite/images
-```
-
-`mkdir -p` creates the directory and any missing parents, and does not fail if it already exists.
-
-### 6.2 Step 2 and 3. Create `index.html` (a basic HTML website)
-
-`index.html` is the default file Apache serves for `/` (see `DirectoryIndex`).
+### 6.1 Step 1. Prepare the website directory
 
 ```bash
-sudo tee /var/www/mywebsite/index.html > /dev/null << 'EOF'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Apache Lab Website</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <header class="hero">
-    <img src="images/logo.svg" alt="Site logo" width="96" height="96">
-    <h1>Hello from Apache HTTPD</h1>
-    <p>This static website is served by <strong>httpd</strong> on a RHEL-family Linux server.</p>
-    <button id="info-button" type="button">Show page details</button>
-    <p id="info" aria-live="polite"></p>
-  </header>
-
-  <main>
-    <section class="card">
-      <h2>What this lab covers</h2>
-      <ul>
-        <li>Installing and configuring Apache HTTPD</li>
-        <li>Hosting static HTML, CSS, JavaScript, and images</li>
-        <li>Configuring SELinux and firewalld</li>
-        <li>Publishing the site to the internet with ngrok</li>
-      </ul>
-    </section>
-  </main>
-
-  <footer>
-    <p>Served by Apache HTTP Server</p>
-  </footer>
-
-  <script src="script.js"></script>
-</body>
-</html>
-EOF
+sudo mkdir -p /var/www/mywebsite
 ```
 
-### 6.3 Step 4. Add CSS, JavaScript, and an image
+`mkdir -p` creates the directory and any missing parent directories. It does not fail if the directory already exists.
 
-**CSS** (`style.css`):
+### 6.2 Step 2. Place the existing website files in the directory
+
+Download or copy your prepared static website archive to the Linux machine. Install `unzip` if required:
 
 ```bash
-sudo tee /var/www/mywebsite/style.css > /dev/null << 'EOF'
-:root {
-  --brand: #c0392b;
-  --text: #222222;
-  --bg: #f4f6f8;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  color: var(--text);
-  background: var(--bg);
-  line-height: 1.6;
-}
-
-.hero {
-  text-align: center;
-  padding: 3rem 1rem;
-  background: var(--brand);
-  color: #ffffff;
-}
-
-.hero button {
-  padding: 0.6rem 1.2rem;
-  border: 0;
-  border-radius: 6px;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-.card {
-  max-width: 640px;
-  margin: 2rem auto;
-  padding: 1.5rem;
-  background: #ffffff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-footer {
-  text-align: center;
-  padding: 1rem;
-  color: #666666;
-}
-EOF
+sudo dnf install -y unzip
 ```
 
-**JavaScript** (`script.js`). It shows the address the page was loaded from, which proves later that the same files are reachable through the private IP **and** the public ngrok URL:
+Inspect the archive before extracting it:
 
 ```bash
-sudo tee /var/www/mywebsite/script.js > /dev/null << 'EOF'
-document.getElementById("info-button").addEventListener("click", function () {
-  var info = document.getElementById("info");
-  info.textContent =
-    "Loaded from: " + window.location.href +
-    " | Local time: " + new Date().toLocaleTimeString();
-});
-EOF
+unzip -l <website-archive.zip>
 ```
 
-**Image** (`images/logo.svg`). An SVG is plain text, so no binary file is needed:
+Extract it into the website directory:
 
 ```bash
-sudo tee /var/www/mywebsite/images/logo.svg > /dev/null << 'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Site logo">
-  <circle cx="48" cy="48" r="44" fill="#ffffff"/>
-  <text x="48" y="64" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#c0392b">A</text>
-</svg>
-EOF
+sudo unzip <website-archive.zip> -d /var/www/mywebsite/
 ```
 
-The result:
+Replace `<website-archive.zip>` with the actual archive filename.
+
+If the website is already available in another directory on the same machine, you can copy its contents instead:
+
+```bash
+sudo cp -r /path/to/existing-website/. /var/www/mywebsite/
+```
+
+**Why.** A static website is a collection of files prepared in advance. Apache does not create those files; it reads and serves them. Copying the existing website keeps the original HTML, CSS, JavaScript, and image assets together.
+
+### 6.3 Step 3. Verify the website directory structure
+
+The main file Apache normally serves for a directory URL is `index.html`. Check where it was extracted:
+
+```bash
+sudo find /var/www/mywebsite -maxdepth 3 -name index.html -print
+sudo ls -la /var/www/mywebsite
+```
+
+The `index.html` file should be directly inside `/var/www/mywebsite` for the configuration used in this section. If the archive creates a nested folder, either move the website contents up one level or use that nested folder consistently as the `DocumentRoot` and in the matching `<Directory>` block.
+
+A typical static website may contain:
 
 ```text
 /var/www/mywebsite/
 ├── index.html
 ├── style.css
 ├── script.js
-└── images/
-    └── logo.svg
+└── assets/
+    ├── images/
+    └── ...
 ```
 
-### 6.4 Step 5. Copy an existing static website into the document root
+The actual filenames and folders depend on the website you are deploying.
 
-If you already have a site, copy it instead of using the sample above:
+### 6.4 Step 4. Understand the files Apache serves
 
-```bash
-# From a folder on the same server
-sudo cp -r ~/my-static-site/. /var/www/mywebsite/
+| File type | Purpose |
+|---|---|
+| `index.html` | Defines the page structure and content |
+| `.css` files | Control the visual appearance and layout |
+| `.js` files | Add browser-side behavior and interactivity |
+| Images, fonts, icons | Provide visual assets referenced by the HTML and CSS |
 
-# From another machine (run on that machine), then move it into place on the server
-scp -r ./my-static-site/. <user>@<server-ip>:/tmp/site-upload/
-sudo cp -r /tmp/site-upload/. /var/www/mywebsite/
-```
+You do not need to edit these files just to host the website. However, if the page loads without styling or images, inspect the paths referenced by the HTML and CSS and confirm that the corresponding files exist in the deployed directory. Linux filenames are case-sensitive.
 
-> [!WARNING]
-> Prefer `cp -r` over `mv`. A **copied** file gets the SELinux label of its new folder. A **moved** file keeps the label it had in your home directory, and Apache then answers `403 Forbidden`. You will see this on purpose in [Section 7](#7-selinux-configuration). Always run `sudo restorecon -Rv /var/www/mywebsite` after adding content.
+### 6.5 Step 5. Set suitable ownership and permissions
 
-### 6.5 Step 6. Set correct ownership and permissions
-
-```bash
-sudo chown -R apache:apache /var/www/mywebsite
-sudo chmod -R 755 /var/www/mywebsite
-```
-
-**Ownership in simple language.** Every file belongs to one **user** and one **group**. Apache runs as the user `apache`. `chown -R apache:apache` means "make the user `apache` and the group `apache` the owner of this folder and everything inside it" (`-R` means recursive).
-
-**Permissions in simple language.** Each file has three sets of permissions, for the **owner**, the **group**, and **everyone else**. Each set is made of `r` (read = 4), `w` (write = 2), and `x` (execute = 1). Add the numbers for each set.
-
-| Mode | Symbolic | Meaning | Typical use |
-|---|---|---|---|
-| `755` | `rwxr-xr-x` | Owner can do everything. Group and others can read and enter. | **Directories** |
-| `644` | `rw-r--r--` | Owner can read and write. Group and others can read. | **Web files** (HTML, CSS, JS, images) |
-| `600` | `rw-------` | Only the owner | Secrets such as an ngrok config file |
-
-Two rules to remember:
-
-1. Apache must be able to **read** each file.
-2. Apache needs the **execute (`x`)** permission on **every directory in the path** to enter it. A single directory with mode `700` anywhere in the path (for example your home directory) blocks access.
-
-`chmod -R 755` works, but it makes ordinary files executable, which they do not need to be. The better practice is to treat directories and files separately:
+Apache needs permission to enter the directories and read the website files. For a read-only static website, the files do not need to be owned by the `apache` user.
 
 ```bash
 sudo find /var/www/mywebsite -type d -exec chmod 755 {} \;
 sudo find /var/www/mywebsite -type f -exec chmod 644 {} \;
+ls -la /var/www/mywebsite
 ```
 
-Check the result:
+**Permissions in simple language.** Directories need execute (`x`) permission so Apache can enter them. Website files need read (`r`) permission so Apache can serve them.
+
+| Mode | Symbolic | Meaning | Typical use |
+|---|---|---|---|
+| `755` | `rwxr-xr-x` | Owner can read, write, and enter; everyone else can read and enter | Directories |
+| `644` | `rw-r--r--` | Owner can read and write; everyone else can read | HTML, CSS, JavaScript, and image files |
+| `600` | `rw-------` | Only the owner can read and write | Private files, not public website assets |
+
+Check the full directory path if Apache cannot read a file:
 
 ```bash
-ls -l /var/www/mywebsite
+namei -l /var/www/mywebsite/index.html
 ```
 
-```text
-total 8
-drwxr-xr-x. 2 apache apache  24 Nov 28 10:00 images
--rw-r--r--. 1 apache apache 1064 Nov 28 10:00 index.html
--rw-r--r--. 1 apache apache 252 Nov 28 10:00 script.js
--rw-r--r--. 1 apache apache 714 Nov 28 10:00 style.css
-```
-
-The `.` after the permissions means that the file has an SELinux context.
+Every directory in the path must allow the Apache process to traverse it.
 
 > [!TIP]
-> **Production hardening.** Apache only needs to *read* static content. Owning the files by `root` (or by a deploy user) and keeping them world-readable means that a compromised web process cannot **modify** your site: `sudo chown -R root:root /var/www/mywebsite`. This lab uses `apache:apache` for simplicity.
+> **Production hardening.** Keep static website files owned by `root` or a deployment user and readable by Apache. The web server should not have write permission to the website unless the application genuinely needs it.
 
-### 6.6 Step 7. Configure Apache to serve the website
+### 6.6 Step 6. Configure Apache to serve the website
 
-If you completed [Section 5.3](#53-changing-the-documentroot), Apache is already configured. Verify it. If not, this command applies the change (it is safe to run twice):
+If you completed [Section 5.3](#53-changing-the-documentroot), Apache is already configured to use `/var/www/mywebsite`. Verify that the `DocumentRoot` and matching `<Directory>` block refer to the same directory:
 
 ```bash
-sudo sed -i \
-  -e 's|^DocumentRoot "/var/www/html"|DocumentRoot "/var/www/mywebsite"|' \
-  -e 's|^<Directory "/var/www/html">|<Directory "/var/www/mywebsite">|' \
-  /etc/httpd/conf/httpd.conf
 grep -nE '^(DocumentRoot|<Directory "/var/www/mywebsite">)' /etc/httpd/conf/httpd.conf
 ```
 
-```text
-<line>:DocumentRoot "/var/www/mywebsite"
-<line>:<Directory "/var/www/mywebsite">
+The relevant configuration should look like this:
+
+```apache
+DocumentRoot "/var/www/mywebsite"
+
+<Directory "/var/www/mywebsite">
+    Options -Indexes +FollowSymLinks
+    AllowOverride None
+    Require all granted
+    DirectoryIndex index.html
+</Directory>
 ```
 
-### 6.7 Step 8 and 9. Validate the configuration and restart HTTPD
+If the website files are in a different directory, update both paths to match the directory containing `index.html`.
+
+### 6.7 Step 7. Apply the SELinux context
+
+Content stored under `/var/www` should normally have the `httpd_sys_content_t` SELinux type. Reapply the expected labels:
+
+```bash
+sudo restorecon -Rv /var/www/mywebsite
+ls -Zd /var/www/mywebsite
+ls -Z /var/www/mywebsite
+```
+
+**Why.** SELinux checks file labels independently of normal Linux permissions. Apache needs an appropriate label to read the website content. See [Section 7](#7-selinux-configuration) for a deeper explanation.
+
+### 6.8 Step 8. Validate the configuration and restart HTTPD
 
 ```bash
 sudo httpd -t
 sudo systemctl restart httpd
+sudo systemctl is-active httpd
 ```
+
+Expected:
 
 ```text
 Syntax OK
+active
 ```
 
-### 6.8 Step 10. Test the website locally
+### 6.9 Step 9. Test the website locally
 
 ```bash
 curl -I http://localhost:8080
 ```
 
+Expected:
+
 ```text
 HTTP/1.1 200 OK
-Date: <date>
-Server: Apache/2.4.<minor> (Red Hat Enterprise Linux)
-Last-Modified: <date>
-Content-Length: <bytes>
+...
 Content-Type: text/html; charset=UTF-8
 ```
 
-Check that the CSS, JavaScript, and image are also served with the correct types:
+Open `http://localhost:8080` in a browser on the Linux machine and confirm that the page, styling, and images load correctly.
+
+You can also check the Apache access log:
 
 ```bash
-curl -sI http://localhost:8080/style.css | grep -i content-type
-curl -sI http://localhost:8080/script.js | grep -i content-type
-curl -sI http://localhost:8080/images/logo.svg | grep -i content-type
-```
-
-```text
-Content-Type: text/css; charset=UTF-8
-Content-Type: text/javascript; charset=UTF-8
-Content-Type: image/svg+xml
-```
-
-(`script.js` may show `application/javascript` on some versions. Both are fine.)
-
-See the requests in the access log:
-
-```bash
-sudo tail -n 5 /var/log/httpd/access_log
-```
-
-```text
-::1 - - [28/Nov/2026:10:05:12 +0000] "GET /style.css HTTP/1.1" 200 714 "-" "curl/8.x"
+sudo tail -n 10 /var/log/httpd/access_log
 ```
 
 > [!NOTE]
-> If you get `403 Forbidden`, continue to Section 7. The cause is very often an SELinux label or a directory permission.
+> If the page returns `403 Forbidden`, check Linux permissions and SELinux labels. If it returns `404 Not Found`, confirm that the `DocumentRoot` contains `index.html`. If the HTML loads but the styling or images do not, inspect the asset paths and the files in the website directory.
 
----
 
 ## 7. SELinux Configuration
 
@@ -1517,7 +1416,7 @@ flowchart LR
     P --> C["ngrok Cloud (edge and gateway)"]
     C ---|"outbound TLS tunnel opened by the agent"| A["ngrok Agent (runs on the Linux server)"]
     A --> H["Local Linux HTTPD Server (localhost:8080)"]
-    H --> W["Static Website (/var/www/company-website)"]
+    H --> W["Northstar Static Website (/var/www/html)"]
 ```
 
 **Why it is useful for developers and system administrators:**
@@ -1787,28 +1686,29 @@ Always copy the URL from the `Forwarding` line of the **current** session, and c
 
 ## 11. Complete End-to-End Practical Lab
 
-**Scenario.** You are a Linux System Administrator. Starting from a fresh RHEL-family machine, you must publish a static company website through Apache on port 8080, protect it with SELinux and firewalld, verify it on the LAN, and then publish it to the internet with ngrok.
+**Scenario.** You are a Linux System Administrator. Starting from a RHEL-family machine, you must deploy the prepared **Northstar – Digital Studio** static website on Apache HTTPD, configure the server to listen on port 8080, apply the required SELinux and firewalld settings, verify local and LAN access, and publish the website to the internet with ngrok.
 
 **You will:**
 
-1. Install Apache HTTPD.
+1. Install and start Apache HTTPD.
 2. Configure Apache to listen on port 8080.
-3. Change the DocumentRoot to `/var/www/company-website`.
-4. Host a static company website.
-5. Configure the required SELinux context.
+3. Download and extract the prepared Northstar static website files into `/var/www/html`.
+4. Configure `DocumentRoot` and the matching `<Directory>` block to point to the website files.
+5. Verify file permissions and SELinux labels.
 6. Open port 8080 in firewalld.
-7. Verify the website using the Linux machine's IP address.
-8. Install ngrok.
-9. Authenticate ngrok using an account token.
-10. Start an ngrok tunnel on port 8080.
-11. Access the website through its public HTTPS URL from a different network.
+7. Verify the website locally and from another device on the LAN.
+8. Install and authenticate ngrok.
+9. Start an ngrok tunnel on port 8080.
+10. Access the website through its public HTTPS URL from a different network.
 
 > [!NOTE]
-> Run this lab on a **fresh** machine, or after undoing the changes from Sections 5 to 9 (see [Cleanup](#step-16-stop-the-tunnel-and-clean-up)). Every step lists the **objective**, the **command**, **why** it works, the **expected output**, and **what to check if it goes wrong**. Steps 1 to 10 run on the server. Steps 11 to 15 need a second device or network.
+> This end-to-end deployment uses the **already prepared Northstar website**. You do not need to write a new `index.html`, CSS, JavaScript, or image files for this practical lab. Section 6 contains a separate small sample website exercise for learning how static website files are structured. For this deployment, use the Northstar website files.
+>
+> Run this lab on a fresh machine, or carefully review any existing changes from Sections 5 to 9 before starting. Every step lists the objective, command, reason, expected result, and what to check if something goes wrong. Steps 0 to 9 run on the server. The later verification steps use another device or network.
 
 ### Step 0. Pre-flight checks
 
-**Objective.** Confirm the distribution, privileges, SELinux, firewall, and IP address before you change anything.
+**Objective.** Confirm the distribution, privileges, SELinux, firewall, and IP address before making changes.
 
 ```bash
 cat /etc/os-release
@@ -1820,13 +1720,13 @@ hostname -I
 
 **Why.** You must know your distribution (RHEL needs a subscription), whether SELinux and firewalld are active, and which IP address clients will use.
 
-**Expected.** `uid=0(root)` from `sudo id`, `Enforcing`, `running`, and your server IP, for example `192.168.1.100`.
+**Expected.** `uid=0(root)` from `sudo id`, `Enforcing` from `getenforce`, `running` from firewalld, and your server IP, for example `192.168.1.100`.
 
 **If something goes wrong.**
 
 - `sudo: user is not in the sudoers file`: log in as root and add the user to the `wheel` group (`usermod -aG wheel <user>`), then log in again.
-- `firewalld` not running: `sudo systemctl enable --now firewalld`. If `firewall-cmd` is missing, install it with `sudo dnf install -y firewalld`.
-- `getenforce` prints `Permissive` or `Disabled`: the rest of the lab still works, but consider enabling enforcing mode for a realistic exercise.
+- `firewalld` is not running: `sudo systemctl enable --now firewalld`. If `firewall-cmd` is missing, install it with `sudo dnf install -y firewalld`.
+- `getenforce` prints `Permissive` or `Disabled`: the lab may still serve the site, but use Enforcing mode for a realistic SELinux exercise.
 - On RHEL, register the system first: `sudo subscription-manager register`.
 
 ### Step 1. Install and start Apache HTTPD
@@ -1837,25 +1737,28 @@ hostname -I
 sudo dnf install -y httpd
 sudo systemctl enable --now httpd
 sudo systemctl is-active httpd
-curl -sI http://localhost | head -n 1
 ```
 
-**Why.** `enable --now` is `enable` plus `start`. The `curl` proves that Apache answers.
+**Why.** `enable --now` enables the service at boot and starts it immediately.
 
 **Expected.**
 
 ```text
 active
-HTTP/1.1 403 Forbidden
 ```
 
-The `403` is the default Apache Test Page, which is normal until there is an `index.html`.
+Check the service details and confirm that Apache is listening:
 
-**If something goes wrong.** `No match for argument: httpd` means that the repositories are not available (register RHEL, or check your internet connection and `dnf repolist`). `failed` status means `sudo journalctl -xeu httpd`.
+```bash
+sudo systemctl status httpd
+sudo ss -tlnp | grep httpd
+```
+
+**If something goes wrong.** `No match for argument: httpd` means the repositories are unavailable (register RHEL, or check internet access and `dnf repolist`). If the service fails, inspect `sudo journalctl -xeu httpd --no-pager`.
 
 ### Step 2. Configure Apache to listen on port 8080
 
-**Objective.** Change the `Listen` directive from 80 to 8080 and set a global `ServerName`.
+**Objective.** Change the `Listen` directive from port 80 to port 8080 and set a global `ServerName`.
 
 ```bash
 sudo cp -p /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak
@@ -1864,7 +1767,7 @@ echo "ServerName localhost" | sudo tee /etc/httpd/conf.d/00-servername.conf > /d
 grep -n '^Listen' /etc/httpd/conf/httpd.conf
 ```
 
-**Why.** The first line makes a backup with the original permissions and SELinux label. `sed` rewrites exactly the line `Listen 80`. The drop-in file sets the server name and silences the `AH00558` warning.
+**Why.** The backup preserves the original configuration and its metadata. `sed` changes the exact `Listen 80` line. The drop-in file sets the server name and removes the `AH00558` warning.
 
 **Expected.**
 
@@ -1872,234 +1775,185 @@ grep -n '^Listen' /etc/httpd/conf/httpd.conf
 <line>:Listen 8080
 ```
 
-**If something goes wrong.** If `grep` still shows `Listen 80`, the line has different spacing. Open the file with `sudo vi /etc/httpd/conf/httpd.conf` and edit it by hand.
+**If something goes wrong.** If `grep` still shows `Listen 80`, open the file with `sudo vi /etc/httpd/conf/httpd.conf` and edit the directive manually. Make sure there is only one active `Listen` directive for the intended port.
 
-### Step 3. Create the DocumentRoot and the static company website
+### Step 3. Download and extract the Northstar static website
 
-**Objective.** Create `/var/www/company-website` with an HTML page, a stylesheet, a script, and an image.
+**Objective.** Place the prepared Northstar website files in Apache's web directory. The website archive should contain the site's HTML, CSS, JavaScript, and asset files.
 
-```bash
-sudo mkdir -p /var/www/company-website/images
-
-sudo tee /var/www/company-website/index.html > /dev/null << 'EOF'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Acme Cloud Solutions</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <header>
-    <img src="images/logo.svg" alt="Acme logo" width="72" height="72">
-    <h1>Acme Cloud Solutions</h1>
-    <p>Reliable infrastructure. Simple operations.</p>
-  </header>
-  <main>
-    <section>
-      <h2>Our services</h2>
-      <ul>
-        <li>Linux server administration</li>
-        <li>Cloud and DevOps consulting</li>
-        <li>24/7 monitoring and support</li>
-      </ul>
-    </section>
-    <section>
-      <h2>Where am I viewing this page?</h2>
-      <button id="where" type="button">Show page address</button>
-      <p id="address"></p>
-    </section>
-  </main>
-  <footer>&copy; 2026 Acme Cloud Solutions. Hosted on Apache HTTPD.</footer>
-  <script src="script.js"></script>
-</body>
-</html>
-EOF
-
-sudo tee /var/www/company-website/style.css > /dev/null << 'EOF'
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  color: #1f2933;
-  background: #f4f6f8;
-  line-height: 1.6;
-}
-header {
-  text-align: center;
-  padding: 2.5rem 1rem;
-  color: #ffffff;
-  background: #0b5394;
-}
-main { max-width: 640px; margin: 0 auto; padding: 1rem; }
-section {
-  margin: 1.5rem 0;
-  padding: 1.25rem;
-  background: #ffffff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-button {
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-radius: 6px;
-  color: #ffffff;
-  background: #0b5394;
-  font-size: 1rem;
-  cursor: pointer;
-}
-footer { text-align: center; padding: 1rem; color: #667085; }
-EOF
-
-sudo tee /var/www/company-website/script.js > /dev/null << 'EOF'
-document.getElementById("where").addEventListener("click", function () {
-  document.getElementById("address").textContent =
-    "This page was loaded from: " + window.location.href;
-});
-EOF
-
-sudo tee /var/www/company-website/images/logo.svg > /dev/null << 'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Acme logo">
-  <circle cx="48" cy="48" r="44" fill="#ffffff"/>
-  <text x="48" y="64" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#0b5394">A</text>
-</svg>
-EOF
-```
-
-**Why.** These four files are the whole static website: HTML structure, CSS styling, JavaScript behavior, and an image. Using `sudo tee` writes files as root into a root-owned directory.
-
-**Expected.** No output. Check with:
+First, install `unzip` if it is not already available:
 
 ```bash
-ls -R /var/www/company-website
+sudo dnf install -y unzip
 ```
+
+Download the prepared Northstar website archive to the CentOS/RHEL machine using the download method available to you. Then move to the directory containing the downloaded archive and inspect its contents:
+
+```bash
+unzip -l <northstar-website.zip>
+```
+
+Extract the archive into `/var/www/html`:
+
+```bash
+sudo unzip <northstar-website.zip> -d /var/www/html/
+```
+
+Replace `<northstar-website.zip>` with the actual archive filename. Do not type the angle brackets.
+
+**Why.** Apache serves static files from its `DocumentRoot`. Extracting the prepared website puts the site files on the Linux server; there is no need to manually create another website or write replacement HTML/CSS/JavaScript files.
+
+**Important directory check.** Apache's `DocumentRoot` must point to the directory that directly contains the website's main `index.html`. Check where the archive extracted it:
+
+```bash
+sudo find /var/www/html -maxdepth 3 -name index.html -print
+sudo ls -la /var/www/html
+```
+
+If `index.html` is directly inside `/var/www/html`, use `/var/www/html` as the `DocumentRoot` in the next step. If the archive created a nested folder (for example `/var/www/html/Northstar/index.html`), either move the website's contents into `/var/www/html` or use that nested directory consistently as the `DocumentRoot` and in the matching `<Directory>` block. Do not point Apache at a directory that does not contain the site's `index.html`.
+
+**Expected.** The website directory contains `index.html` and the supporting folders/files referenced by it, such as stylesheets, scripts, and images. The exact asset names depend on the prepared website archive.
+
+**If something goes wrong.**
+
+- `unzip: command not found`: install it with `sudo dnf install -y unzip`.
+- `cannot find or open`: check the archive filename and current directory with `pwd` and `ls -l`.
+- The site files appear in a nested directory: use the `find` command above to locate `index.html` and set `DocumentRoot` to that exact directory.
+- Avoid extracting an archive into a directory that already contains unrelated website files unless you have checked for filename conflicts.
+
+### Step 4. Configure the DocumentRoot
+
+**Objective.** Point Apache to the directory containing the Northstar website's `index.html`. In this example, the files are directly under `/var/www/html`.
+
+The original configuration backup was created in Step 2. Open the file:
+
+```bash
+sudo vi /etc/httpd/conf/httpd.conf
+```
+
+Update the `DocumentRoot` directive and its matching `<Directory>` block so they use the website directory. For the example path `/var/www/html`, the relevant configuration should look like this:
+
+```apache
+DocumentRoot "/var/www/html"
+
+<Directory "/var/www/html">
+    Options -Indexes +FollowSymLinks
+    AllowOverride None
+    Require all granted
+    DirectoryIndex index.html
+</Directory>
+```
+
+If your `index.html` is in a nested directory, replace `/var/www/html` in both locations with that exact directory.
+
+Verify the settings:
+
+```bash
+grep -nE '^(DocumentRoot|<Directory)' /etc/httpd/conf/httpd.conf
+```
+
+**Why.** `DocumentRoot` maps the website URL `/` to a directory on disk. The matching `<Directory>` block grants Apache access to that directory. `Options -Indexes` prevents visitors from viewing a directory listing when no index file is present.
+
+**Expected.** Both directives refer to the same directory that contains `index.html`.
+
+**If something goes wrong.** Check for duplicate `DocumentRoot` directives in other Apache configuration files:
+
+```bash
+sudo grep -rn 'DocumentRoot' /etc/httpd/
+```
+
+Also check that the `<Directory>` block path matches the actual directory. A mismatch or missing access rule can result in `403 Forbidden`.
+
+### Step 5. Verify ownership and file permissions
+
+**Objective.** Ensure Apache can traverse the website directories and read the website files.
+
+For a static website, Apache only needs read access. The files do not have to be owned by the `apache` user. Keep them owned by the administrative account (commonly `root`) and use readable permissions:
+
+```bash
+sudo find /var/www/html -type d -exec chmod 755 {} \;
+sudo find /var/www/html -type f -exec chmod 644 {} \;
+ls -la /var/www/html
+```
+
+If you selected a nested DocumentRoot, verify that directory and its contents as well.
+
+**Why.** Directories need execute (`x`) permission so Apache can enter them. Static website files need read (`r`) permission so Apache can serve them. Giving the web server ownership or write access is unnecessary for a read-only static site.
+
+**Expected.** Directories are accessible (typically `755`) and files are readable (typically `644`).
+
+**If something goes wrong.** Inspect every directory in the path:
+
+```bash
+namei -l /var/www/html/index.html
+```
+
+Every directory in the path must allow the Apache process to traverse it. Do not solve permission issues by making files world-writable.
+
+### Step 6. Configure and verify the SELinux context
+
+**Objective.** Make sure the website files have the SELinux type Apache is allowed to read.
+
+```bash
+ls -Zd /var/www/html
+sudo restorecon -Rv /var/www/html
+ls -Zd /var/www/html
+ls -Z /var/www/html
+```
+
+If you selected a nested DocumentRoot, use that path in the commands instead.
+
+**Why.** The default SELinux policy labels content under `/var/www` as `httpd_sys_content_t`. `restorecon` reapplies the policy's expected labels to the directory and its contents.
+
+**Expected.** The website directory and files show the `httpd_sys_content_t` type. `restorecon` may print relabeling messages if any labels needed correction; no output means no changes were required.
 
 ```text
-/var/www/company-website:
-images  index.html  script.js  style.css
-
-/var/www/company-website/images:
-logo.svg
+unconfined_u:object_r:httpd_sys_content_t:s0 /var/www/html
 ```
 
-**If something goes wrong.** `Permission denied` means you forgot `sudo`. If the heredoc seems to hang, the closing `EOF` must be alone at the start of its line with no spaces.
-
-### Step 4. Set ownership and permissions
-
-**Objective.** Make `apache` the owner, give directories `755` and files `644`.
-
-```bash
-sudo chown -R apache:apache /var/www/company-website
-sudo find /var/www/company-website -type d -exec chmod 755 {} \;
-sudo find /var/www/company-website -type f -exec chmod 644 {} \;
-ls -l /var/www/company-website
-```
-
-**Why.** Apache runs as `apache` and needs to read the files and traverse the directories (Section 6.5).
-
-**Expected.**
-
-```text
-drwxr-xr-x. 2 apache apache  24 Nov 28 10:00 images
--rw-r--r--. 1 apache apache 947 Nov 28 10:00 index.html
--rw-r--r--. 1 apache apache 186 Nov 28 10:00 script.js
--rw-r--r--. 1 apache apache 671 Nov 28 10:00 style.css
-```
-
-**If something goes wrong.** Use `namei -l /var/www/company-website/index.html`. Every directory on the path needs an `x` for "others" or for the `apache` user.
-
-### Step 5. Point Apache at the new DocumentRoot
-
-**Objective.** Change `DocumentRoot` and its matching `<Directory>` block, then add hardening options.
-
-```bash
-sudo sed -i \
-  -e 's|^DocumentRoot "/var/www/html"|DocumentRoot "/var/www/company-website"|' \
-  -e 's|^<Directory "/var/www/html">|<Directory "/var/www/company-website">|' \
-  /etc/httpd/conf/httpd.conf
-sudo sed -i '/^<Directory "\/var\/www\/company-website">/,/^<\/Directory>/ s/^\( *\)Options Indexes FollowSymLinks/\1Options -Indexes +FollowSymLinks/' /etc/httpd/conf/httpd.conf
-grep -nE -A4 '^<Directory "/var/www/company-website">' /etc/httpd/conf/httpd.conf
-grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf
-```
-
-**Why.** The first `sed` changes the two path lines. The second `sed` runs **only inside the new `<Directory>` block** and replaces `Options Indexes FollowSymLinks` with `Options -Indexes +FollowSymLinks`, which disables directory listings.
-
-**Expected.**
-
-```text
-<line>:<Directory "/var/www/company-website">
-<line>-    Options -Indexes +FollowSymLinks
-<line>-    AllowOverride None
-<line>-    Require all granted
-<line>-</Directory>
-<line>:DocumentRoot "/var/www/company-website"
-```
-
-**If something goes wrong.** If the `Options` line still shows `Indexes`, the default file differs slightly. Edit the block by hand so that it matches the example in Section 5.3.
-
-### Step 6. Configure the SELinux context
-
-**Objective.** Make sure the website files carry the `httpd_sys_content_t` label.
-
-```bash
-ls -Zd /var/www/company-website
-sudo restorecon -Rv /var/www/company-website
-ls -Z /var/www/company-website
-```
-
-**Why.** The default policy already labels everything under `/var/www` as `httpd_sys_content_t`, and files created in place inherit it. `restorecon` is the safety net: it forces every file to match the policy, and it prints a line for each file it had to **change**.
-
-**Expected.** The directory shows `httpd_sys_content_t`. `restorecon` prints **nothing** because nothing needed fixing:
-
-```text
-unconfined_u:object_r:httpd_sys_content_t:s0 /var/www/company-website
-unconfined_u:object_r:httpd_sys_content_t:s0 images
-unconfined_u:object_r:httpd_sys_content_t:s0 index.html
-unconfined_u:object_r:httpd_sys_content_t:s0 script.js
-unconfined_u:object_r:httpd_sys_content_t:s0 style.css
-```
-
-**If something goes wrong.** If you later **move** files in from your home directory, repeat `restorecon -Rv`. If you chose a DocumentRoot **outside** `/var/www`, add a rule with `semanage fcontext` first (Section 7.4).
+**If something goes wrong.** If Apache returns `403 Forbidden`, check Linux permissions with `namei -l` and SELinux labels with `ls -Z`. For a DocumentRoot outside `/var/www`, follow the permanent labeling procedure in [Section 7.4](#74-why-changing-documentroot-may-require-additional-selinux-configuration).
 
 ### Step 7. Validate the configuration and restart Apache
 
-**Objective.** Check the syntax, apply the new port and document root, and confirm the listener.
+**Objective.** Validate the configuration, apply the port and DocumentRoot changes, and confirm the listener.
 
 ```bash
 sudo httpd -t
 sudo systemctl restart httpd
+sudo systemctl is-active httpd
 sudo ss -tlnp | grep httpd
 ```
 
-**Why.** `httpd -t` catches typos before they take the site down. A **restart** (not a reload) is required to change the listening port.
+**Why.** `httpd -t` catches configuration errors before restarting the service. A restart is required for the listening-port change.
 
 **Expected.**
 
 ```text
 Syntax OK
+active
 LISTEN 0      511                *:8080            *:*    users:(("httpd",pid=3456,fd=4),...)
 ```
 
-Port 80 must **not** be listed any more.
+Apache should be listening on port 8080.
 
 **If something goes wrong.**
 
-- A syntax error names the file and line: fix it and run `httpd -t` again.
-- `AH00072: make_sock: could not bind to address` means that another program uses 8080. Run `sudo ss -tlnp 'sport = :8080'` to find it.
-- `sudo journalctl -xeu httpd` shows the startup error.
+- A syntax error names the file and line. Fix it and run `sudo httpd -t` again.
+- `AH00072: make_sock: could not bind to address` means another process may already be using port 8080. Run `sudo ss -tlnp 'sport = :8080'`.
+- Inspect startup errors with `sudo journalctl -xeu httpd --no-pager`.
 
-### Step 8. Test the website locally
+### Step 8. Test the Northstar website locally
 
-**Objective.** Prove that Apache serves the site before you involve the firewall or ngrok.
+**Objective.** Confirm that Apache serves the actual Northstar website before testing the firewall or ngrok.
 
 ```bash
 curl -I http://localhost:8080
-curl -s http://localhost:8080 | head -n 8
+curl -s http://localhost:8080 | head -n 12
 ```
 
-**Why.** Testing locally separates Apache problems from network problems.
+**Why.** A local request checks Apache, the DocumentRoot, and access to the website files without involving the network.
 
-**Expected.**
+**Expected.** The response should be `HTTP/1.1 200 OK`, and the HTML output should belong to the Northstar website.
 
 ```text
 HTTP/1.1 200 OK
@@ -2107,67 +1961,84 @@ HTTP/1.1 200 OK
 Content-Type: text/html; charset=UTF-8
 ```
 
-followed by the first lines of your HTML page.
+You can also open `http://localhost:8080` in the browser inside the Linux machine and confirm that the Northstar page renders correctly, including its styles and images.
 
 **If something goes wrong.**
 
 | Result | Meaning and first action |
 |---|---|
-| `403 Forbidden` | Permissions or SELinux. Run `namei -l`, `ls -Z`, and `sudo ausearch -m avc -ts recent`. |
-| `404 Not Found` | Wrong DocumentRoot or missing file. Run `grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf`. |
-| Apache Test Page | There is no `index.html` in the DocumentRoot, or `DocumentRoot` still points to `/var/www/html`. |
-| `Connection refused` | Apache is not listening on 8080. Check Step 7. |
+| `403 Forbidden` | Check permissions with `namei -l` and SELinux labels with `ls -Z`; review the Apache error log. |
+| `404 Not Found` | Check that `DocumentRoot` points to the directory containing `index.html`. |
+| Apache Test Page or an unexpected page | Check for an old default page, a wrong DocumentRoot, or a different virtual host. |
+| `Connection refused` | Apache is not listening on port 8080. Recheck Step 7. |
+| HTML loads but styling or images are missing | Check the asset paths in the website files and confirm the referenced files exist under the DocumentRoot. |
 
 ### Step 9. Open port 8080 in firewalld
 
-**Objective.** Allow inbound TCP 8080 permanently.
+**Objective.** Allow incoming TCP traffic on port 8080 permanently.
+
+First, identify the active zone:
 
 ```bash
-sudo firewall-cmd --permanent --add-port=8080/tcp
-sudo firewall-cmd --reload
-sudo firewall-cmd --list-all
+sudo firewall-cmd --get-active-zones
 ```
 
-**Why.** `--permanent` makes the rule survive reboots, and `--reload` activates it. Without the firewall rule, other machines cannot reach Apache even though it is listening.
+Add the rule to the zone used by the server's network interface. For example, if the active zone is `public`:
+
+```bash
+sudo firewall-cmd --permanent --zone=public --add-port=8080/tcp
+sudo firewall-cmd --reload
+sudo firewall-cmd --zone=public --query-port=8080/tcp
+sudo firewall-cmd --zone=public --list-all
+```
+
+Replace `public` with the actual active zone if it is different.
+
+**Why.** `--permanent` saves the rule across reboots, and `--reload` applies the permanent configuration. Apache listening on port 8080 does not automatically allow incoming network traffic.
 
 **Expected.**
 
 ```text
 success
 success
-public (default, active)
-  ...
-  ports: 8080/tcp
-  ...
+yes
 ```
 
-**If something goes wrong.** If `ports:` is empty, the rule went into a different zone than the one your interface uses. Compare `sudo firewall-cmd --get-active-zones` with the zone shown in `--list-all`, and add the rule with `--zone=<zone>`.
+The active zone's output should include `8080/tcp` under `ports`.
 
-### Step 10. Verify the website with the server's IP address
+**If something goes wrong.** If the query returns `no`, check `sudo firewall-cmd --get-active-zones` and make sure the rule was added to the zone attached to the network interface.
 
-**Objective.** Reach the site from **another device on the same network**.
+### Step 10. Verify the website using the server's IP address
 
-On the **server**, find the IP address:
+**Objective.** Reach the Northstar website from another device on the same network.
+
+On the server, find its IP address:
 
 ```bash
 hostname -I
 ```
 
-On the **client** (another computer or a phone on the same Wi-Fi), open `http://<server-ip>:8080` in a browser, or run:
+On another computer or phone connected to the same network, open the following address in a browser:
+
+```text
+http://<server-ip>:8080
+```
+
+You can also test from the client:
 
 ```bash
 curl -I http://<server-ip>:8080
 ```
 
-**Why.** This is the real test of the firewall and the network path. A `curl` to the server's own IP address from the server does **not** test the firewall (Section 9.4).
+**Why.** This checks the firewall and network path from another device. A request made from the server itself does not prove that incoming LAN traffic is allowed.
 
-**Expected.** The company page opens, or `HTTP/1.1 200 OK`. Click **Show page address** to see the private URL.
+**Expected.** The Northstar website loads, or the client receives `HTTP/1.1 200 OK`.
 
-**If something goes wrong.** Follow the inside-out checklist in Section 9.5. The most common causes are the firewall zone, a VM on NAT networking, or Wi-Fi client isolation.
+**If something goes wrong.** Check the active firewalld zone, confirm Apache listens on all required interfaces (not only `127.0.0.1`), and check the VM network mode. A VM using NAT may need port forwarding or bridged networking for another LAN device to reach it.
 
 ### Step 11. Install ngrok
 
-**Objective.** Install the official ngrok agent binary. Run these as your **normal user**, with `sudo` only where shown.
+**Objective.** Install the official ngrok agent binary. Run these commands as your normal user, using `sudo` only where shown.
 
 ```bash
 sudo dnf install -y tar
@@ -2178,19 +2049,19 @@ rm -f /tmp/ngrok.tgz
 ngrok version
 ```
 
-**Why.** ngrok has no official RPM or `dnf` repository. The standalone binary is the official method for RPM-based distributions (Section 10.3).
+**Why.** ngrok provides a standalone Linux agent binary for this installation method.
 
 **Expected.**
 
 ```text
-ngrok version 3.39.x
+ngrok version 3.x
 ```
 
-**If something goes wrong.** `curl: (6) Could not resolve host` means DNS or internet access is down (`getent hosts ngrok.com`). `ngrok: command not found` means `/usr/local/bin` is not in your `PATH`. Run `/usr/local/bin/ngrok version` to confirm that the file exists.
+**If something goes wrong.** `curl: (6) Could not resolve host` means DNS or internet access is unavailable (`getent hosts ngrok.com`). If `ngrok: command not found`, verify `/usr/local/bin` is in your `PATH` or run `/usr/local/bin/ngrok version`.
 
 ### Step 12. Authenticate ngrok
 
-**Objective.** Store your account's authtoken in the agent configuration.
+**Objective.** Store your ngrok account's authtoken in the agent configuration.
 
 ```bash
 read -rsp "Paste your ngrok authtoken (input is hidden): " NGROK_TOKEN; echo
@@ -2199,7 +2070,7 @@ unset NGROK_TOKEN
 ngrok config check
 ```
 
-**Why.** The token links this agent to your account. Reading it with `read -s` keeps it out of the screen and out of your shell history. **Never put the real token in this document or in Git.**
+**Why.** The token links the agent to your account. `read -s` hides the token while you enter it. Never put your real token in this document, screenshots, or Git.
 
 **Expected.**
 
@@ -2208,115 +2079,125 @@ Authtoken saved to configuration file: /home/<user>/.config/ngrok/ngrok.yml
 Valid configuration file at /home/<user>/.config/ngrok/ngrok.yml
 ```
 
-**If something goes wrong.** `ERR_NGROK_105` means that the token was copied incorrectly (extra spaces or a truncated string). Copy it again from the dashboard. If you ran the command with `sudo`, the token went to `/root/.config/ngrok/` and your normal user cannot see it, so run it again **without** `sudo`.
+**If something goes wrong.** `ERR_NGROK_105` usually means the token was copied incorrectly. Copy it again from the dashboard. If you ran the command with `sudo`, the token may have been saved under `/root`; authenticate again as the same normal user who will run ngrok.
 
 ### Step 13. Start the ngrok tunnel on port 8080
 
-**Objective.** Publish `localhost:8080` at a public HTTPS URL.
+**Objective.** Publish the local Apache website at a public HTTPS URL.
 
-Open a **second terminal** on the server:
+Open a second terminal on the Linux server and run:
 
 ```bash
 ngrok http 8080
 ```
 
-**Why.** The agent opens an outbound TLS tunnel and forwards the public URL to Apache. No inbound firewall rule is needed for it.
+**Why.** The ngrok agent creates an outbound encrypted tunnel and forwards requests from its public endpoint to the local Apache service. This tunnel does not require an inbound firewalld rule for the public ngrok connection.
 
-**Expected.** A status screen with `Session Status   online` and a line like:
+**Expected.** The ngrok status screen shows `Session Status online` and a forwarding address similar to:
 
 ```text
 Forwarding   https://your-dev-domain.ngrok-free.dev -> http://localhost:8080
 ```
 
-Copy the HTTPS URL on the left.
+Copy the HTTPS URL shown by your own ngrok session.
 
 **If something goes wrong.**
 
 | Message | Meaning and fix |
 |---|---|
-| `ERR_NGROK_4018` | Not authenticated. Repeat Step 12 as the same user that runs `ngrok`. |
-| `ERR_NGROK_108` | Your account's limit of simultaneous agent sessions is reached. Stop other ngrok agents or end the session in the dashboard. |
-| `ERR_NGROK_120` | The agent is too old. Run `ngrok update`. |
-| Connection or DNS errors | Check outbound HTTPS with `curl -sI https://ngrok.com`. Try `ngrok diagnose`. |
+| `ERR_NGROK_4018` | The agent is not authenticated. Repeat Step 12 as the same user. |
+| `ERR_NGROK_108` | The account's simultaneous agent session limit has been reached. Stop other agents or end an old session. |
+| `ERR_NGROK_120` | The agent is outdated. Update it using the current official ngrok instructions. |
+| Connection or DNS errors | Check outbound HTTPS with `curl -sI https://ngrok.com` and try `ngrok diagnose`. |
 
 ### Step 14. Access the website from a different network
 
-**Objective.** Prove that the site is reachable from the internet.
+**Objective.** Prove that the Northstar website is reachable through the public internet.
 
-1. On a phone, **turn off Wi-Fi** so it uses mobile data.
-2. Open the ngrok HTTPS URL from Step 13.
-3. On a free plan, click **Visit Site** on the ngrok warning page.
-4. Click **Show page address**. It must display the **ngrok URL**, not `192.168...`.
+1. On a phone, turn off Wi-Fi so it uses mobile data.
+2. Open the HTTPS URL displayed by ngrok in Step 13.
+3. On a free plan, if ngrok displays an interstitial warning page, select **Visit Site**.
+4. Confirm that the Northstar website loads correctly.
 
-From any other computer you can also run:
+You can also test the public URL from another computer:
 
 ```bash
 curl -I https://your-dev-domain.ngrok-free.dev
 ```
 
-**Why.** The phone is on a different network and has no route to your private IP address. If the page loads, traffic is flowing through the tunnel.
+Replace the example hostname with the URL from your own ngrok session.
 
-**Expected.** The company page, and `HTTP/2 200` from `curl`.
+**Why.** A phone using mobile data is on a different network and cannot directly reach the server's private LAN IP. If the website loads through the ngrok URL, the tunnel is forwarding requests to Apache.
+
+**Expected.** The Northstar website loads through the public HTTPS URL, and `curl` returns a successful HTTP response (commonly `HTTP/2 200`).
 
 **If something goes wrong.**
 
 | Symptom | Meaning and fix |
 |---|---|
-| `ERR_NGROK_8012` | The tunnel works, but nothing answers on the local port. Check that `ngrok http <port>` uses the port from `ss -tlnp` and that `httpd` is running. |
-| `ERR_NGROK_3200` | The endpoint is offline. The ngrok agent stopped, or you used an old URL. |
-| ngrok warning page | Expected on the free plan. Click **Visit Site**. |
-| Wrong or default page | Another virtual host is matching. See the warning in Section 5.4. |
+| `ERR_NGROK_8012` | The tunnel cannot reach the local service. Confirm Apache is running and `ngrok http 8080` uses the port shown by `ss -tlnp`. |
+| `ERR_NGROK_3200` | The endpoint is offline. The ngrok agent stopped, or the URL is no longer current. |
+| ngrok warning page | Expected on some free-plan visits. Select **Visit Site** to continue. |
+| Wrong or default page | Check the DocumentRoot and virtual-host configuration. |
 
 ### Step 15. Review the logs
 
-**Objective.** See the tunneled requests in Apache and in ngrok.
+**Objective.** Confirm that requests reached Apache through the tunnel.
 
 ```bash
-sudo tail -n 5 /var/log/httpd/access_log
+sudo tail -n 10 /var/log/httpd/access_log
+sudo tail -n 20 /var/log/httpd/error_log
 ```
 
-```text
-127.0.0.1 - - [28/Nov/2026:10:40:21 +0000] "GET / HTTP/1.1" 200 947 "-" "Mozilla/5.0 (...)"
-```
+**Why.** The access log records requests and response status codes. The error log helps diagnose Apache problems. Requests forwarded by the local ngrok agent may show `127.0.0.1` or `::1` as the connection address because ngrok connects to Apache locally.
 
-Also open <http://127.0.0.1:4040> on the server to see each request in ngrok's inspector.
-
-**Why.** The source address is `127.0.0.1` (or `::1`) because the **local ngrok agent** connects to Apache. The real visitor address is in the `X-Forwarded-For` header (Section 10.6).
+You can also open the ngrok local inspection interface at <http://127.0.0.1:4040> on the server to inspect forwarded requests.
 
 ### Step 16. Stop the tunnel and clean up
 
-**Objective.** Close the public access and, if you want, undo the lab.
+**Objective.** Stop public access when the demonstration is complete and optionally revert the lab configuration.
 
-1. In the ngrok terminal, press **`Ctrl+C`**.
-2. Confirm: `pgrep -a ngrok` prints nothing.
-
-Optional cleanup of the lab changes:
+1. In the terminal running ngrok, press **`Ctrl+C`**.
+2. Confirm the agent has stopped:
 
 ```bash
-sudo firewall-cmd --permanent --remove-port=8080/tcp
+pgrep -a ngrok
+```
+
+If you want to undo the lab changes, first make sure you have no other service relying on port 8080. Then remove the firewall rule from the same active zone where you added it. Replace `<active-zone>` with that zone name:
+
+```bash
+sudo firewall-cmd --permanent --zone=<active-zone> --remove-port=8080/tcp
 sudo firewall-cmd --reload
+```
+
+Restore the Apache configuration backup if you created it before making these changes:
+
+```bash
 sudo cp -p /etc/httpd/conf/httpd.conf.bak /etc/httpd/conf/httpd.conf
 sudo rm -f /etc/httpd/conf.d/00-servername.conf
 sudo httpd -t
 sudo systemctl restart httpd
 ```
 
-Optionally remove `/var/www/company-website` with `sudo rm -r /var/www/company-website`.
+The Northstar website files in `/var/www/html` can remain there. Remove them only if you no longer need the deployment, and take care not to delete any other content stored in the web root.
 
 ### Lab completion checklist
 
 | Check | Command | Expected |
 |---|---|---|
 | Apache is running and enabled | `systemctl is-active httpd` and `systemctl is-enabled httpd` | `active` and `enabled` |
-| Apache listens on 8080 only | `sudo ss -tlnp` and `grep httpd` | `*:8080` |
-| DocumentRoot is correct | `grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf` | `/var/www/company-website` |
-| SELinux label is correct | `ls -Zd /var/www/company-website` | `httpd_sys_content_t` |
-| Firewall port is open | `sudo firewall-cmd --query-port=8080/tcp` | `yes` |
-| LAN access works | Browser on another device: `http://<server-ip>:8080` | Company page |
-| ngrok is authenticated | `ngrok config check` | `Valid configuration file` |
-| Public access works | Phone on mobile data: the ngrok URL | Company page |
+| Apache listens on port 8080 | `sudo ss -tlnp \| grep httpd` | `*:8080` |
+| DocumentRoot contains the site | `grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf` and `ls <DocumentRoot>` | The configured directory contains `index.html` and website assets |
+| SELinux label is correct | `ls -Zd <DocumentRoot>` | `httpd_sys_content_t` |
+| Firewall port is open | `sudo firewall-cmd --zone=<active-zone> --query-port=8080/tcp` | `yes` |
+| Local access works | `curl -I http://localhost:8080` | `200 OK` |
+| LAN access works | Browser on another device: `http://<server-ip>:8080` | Northstar website |
+| ngrok is authenticated | `ngrok config check` | Valid configuration |
+| Public access works | Phone on mobile data: ngrok HTTPS URL | Northstar website |
 
 ---
+
 ## 12. Troubleshooting Guide
 
 ### 12.1 A method that works every time
@@ -2346,14 +2227,14 @@ sudo journalctl -xeu httpd --no-pager -n 30
 | 1 | **HTTPD service fails to start** | Syntax error in a config file, port already in use, a missing module, or an SELinux denial on a non-standard port | `sudo httpd -t`<br>`sudo systemctl status httpd`<br>`sudo journalctl -xeu httpd` | Fix the file and line that `httpd -t` reports. Free the port or change `Listen`. Run `httpd -t` until it prints `Syntax OK`, then `sudo systemctl start httpd`. |
 | 2 | **Port 80 already in use** | Another web server (`nginx`, a second Apache) or another service holds the port. Log shows `AH00072: make_sock: could not bind to address [::]:80`. | `sudo ss -tlnp 'sport = :80'` | Identify the process in the output. Stop and disable it (`sudo systemctl disable --now nginx`), or change Apache's `Listen` to another port. |
 | 3 | **Port 8080 already in use** | Another application (Tomcat, Jenkins, a development server) uses 8080 | `sudo ss -tlnp 'sport = :8080'` | Stop that service, or pick a different port in `Listen`. For a port outside the SELinux `http_port_t` list, label it: `sudo semanage port -a -t http_port_t -p tcp <port>`. |
-| 4 | **403 Forbidden** | Missing `x` permission on a directory in the path, no `Require all granted` for the directory, no index file with `Options -Indexes`, or a wrong SELinux label | `namei -l /var/www/company-website/index.html`<br>`ls -lZ /var/www/company-website`<br>`sudo tail -n 20 /var/log/httpd/error_log` | Fix permissions (`find ... chmod 755/644`). Add a `<Directory>` block with `Require all granted`. Create `index.html`. Run `sudo restorecon -Rv <path>`. |
-| 5 | **404 Not Found** | The file does not exist at that path, the name or its case is different (Linux is case-sensitive), or `DocumentRoot` points to the wrong folder | `ls -l /var/www/company-website`<br>`grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf`<br>`sudo tail -n 5 /var/log/httpd/error_log` | Correct the URL, file name, or DocumentRoot. Reload Apache after config changes. |
+| 4 | **403 Forbidden** | Missing `x` permission on a directory in the path, no `Require all granted` for the directory, no index file with `Options -Indexes`, or a wrong SELinux label | `namei -l /var/www/html/index.html`<br>`ls -lZ /var/www/html`<br>`sudo tail -n 20 /var/log/httpd/error_log` | Fix permissions (`find ... chmod 755/644`). Add a `<Directory>` block with `Require all granted`. Create `index.html`. Run `sudo restorecon -Rv <path>`. |
+| 5 | **404 Not Found** | The file does not exist at that path, the name or its case is different (Linux is case-sensitive), or `DocumentRoot` points to the wrong folder | `ls -l /var/www/html`<br>`grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf`<br>`sudo tail -n 5 /var/log/httpd/error_log` | Correct the URL, file name, or DocumentRoot. Reload Apache after config changes. |
 | 6 | **Website shows the Apache Test Page** | The DocumentRoot has no `index.html`, `DocumentRoot` still points to `/var/www/html`, or the request matched a different virtual host | `ls -l <DocumentRoot>`<br>`sudo httpd -S`<br>`curl -I http://localhost:8080` | Add `index.html`, fix `DocumentRoot`, or fix the virtual host. Leave `welcome.conf` alone, since the test page is only shown when there is no index file. |
 | 7 | **Works locally but not from another machine** | Firewall blocks the port, Apache listens only on `127.0.0.1`, VM uses NAT, Wi-Fi client isolation, or a cloud security group blocks the port | `sudo ss -tlnp 'sport = :8080'`<br>`sudo firewall-cmd --list-all`<br>From the client: `curl -v http://<server-ip>:8080` | Make sure `Listen` is not restricted to `127.0.0.1`. Open the port in the active zone. Use bridged networking or open the cloud security group. |
 | 8 | **Firewall blocks incoming traffic** | Port or service missing, rule added to the wrong zone, rule added **without** `--permanent`, or `--permanent` added **without** `--reload` | `sudo firewall-cmd --get-active-zones`<br>`sudo firewall-cmd --list-all`<br>`sudo firewall-cmd --query-port=8080/tcp` | `sudo firewall-cmd --permanent --add-port=8080/tcp` and `sudo firewall-cmd --reload`. Use `--zone=<zone>` if the interface is in another zone. |
 | 9 | **SELinux denies Apache access** | Wrong file label (moved files, custom path), or a non-standard port | `getenforce`<br>`ls -Zd <path>`<br>`sudo ausearch -m avc -ts recent` | `sudo restorecon -Rv <path>`. For a custom path: `sudo semanage fcontext -a -t httpd_sys_content_t "<path>(/.*)?"` and then `restorecon`. For a port: `semanage port`. **Do not disable SELinux.** |
 | 10 | **Incorrect DocumentRoot** | Typo in the path, the `<Directory>` block does not match, a second `DocumentRoot` in `conf.d/` overrides it, or the directory is missing | `sudo httpd -t`<br>`sudo grep -rn DocumentRoot /etc/httpd/`<br>`ls -ld <DocumentRoot>` | Make `DocumentRoot` and `<Directory>` use the same, existing path. Remove duplicate settings. Run `httpd -t` and reload. |
-| 11 | **Incorrect file permissions** | Files owned by another user with mode `600`, a directory without `x`, or a home directory (`700`) in the path | `namei -l /var/www/company-website/index.html`<br>`ls -l /var/www/company-website` | `sudo chown -R apache:apache <dir>`, directories `755`, files `644`. Never serve content from `/home`. |
+| 11 | **Incorrect file permissions** | Files owned by another user with mode `600`, a directory without `x`, or a home directory (`700`) in the path | `namei -l /var/www/html/index.html`<br>`ls -l /var/www/html` | Ensure Apache can traverse every directory and read the files: directories typically `755`, files `644`. Static content does not need to be owned by `apache`. Never serve content from `/home`. |
 | 12 | **ngrok authentication failure** | The token is missing or mistyped (`ERR_NGROK_105`), not authenticated (`ERR_NGROK_4018`), or you ran `ngrok` as a different user or with `sudo` so it reads another config file | `ngrok config check`<br>`ls -l ~/.config/ngrok/` | Copy the token again from the dashboard. Run `ngrok config add-authtoken ...` as the **same user** that runs `ngrok`, without `sudo`. |
 | 13 | **ngrok tunnel fails to connect** | No internet or DNS, outbound HTTPS blocked by a proxy or firewall, an outdated agent (`ERR_NGROK_120`), or the account's session limit reached (`ERR_NGROK_108`) | `getent hosts ngrok.com`<br>`curl -sI https://ngrok.com`<br>`ngrok diagnose`<br>`ngrok version` | Restore connectivity. Update with `ngrok update`. Stop other agents or end old sessions in the dashboard. |
 | 14 | **Public ngrok URL does not load the website** | `ERR_NGROK_8012` (nothing on the local port, wrong port in `ngrok http`), `ERR_NGROK_3200` (agent stopped), the free-plan warning page, or another virtual host answering | `sudo ss -tlnp 'sport = :8080'`<br>`curl -I http://localhost:8080`<br>Open <http://127.0.0.1:4040> | Use the port Apache really listens on. Keep the ngrok process running and copy the **current** URL. Click **Visit Site** on the warning page. Make your virtual host the first one, or add a matching `ServerAlias`. |
@@ -2581,9 +2462,9 @@ I run `sudo ss -tlnp 'sport = :8080'`. It shows the listening socket and the pro
 >
 > I started by installing `httpd` with `dnf`, enabling it at boot, and checking with `systemctl` and `ss` that it was listening. Then I studied the layout: the main configuration in `/etc/httpd/conf/httpd.conf`, extra files in `conf.d`, the web root in `/var/www/html`, and the logs in `/var/log/httpd`.
 >
-> Next, I customized the server. I changed the `Listen` directive from 80 to 8080, and moved the DocumentRoot to `/var/www/company-website`, updating the matching `Directory` block so Apache had permission to read it. I validated every change with `httpd -t` before restarting the service.
+> Next, I customized the server. I changed the `Listen` directive from 80 to 8080, deployed the prepared Northstar static website files under `/var/www/html`, and configured the `DocumentRoot` and matching `<Directory>` block to point to the directory containing `index.html`. I validated the configuration with `httpd -t` before restarting the service.
 >
-> Then I created a static website with HTML, CSS, JavaScript, and an image, and set ownership to the `apache` user, with 755 on directories and 644 on files.
+> I checked that Apache could read the website files, used 755 permissions on directories and 644 on files, and verified the SELinux labels with `restorecon`. I did not need to create a second website or manually write the HTML, CSS, JavaScript, and image files for this deployment.
 >
 > After that, I dealt with the two security layers that a real administrator can't skip. For SELinux, I checked that the files had the `httpd_sys_content_t` label, and I used `restorecon`, and `semanage fcontext` for paths outside `/var/www`, instead of disabling SELinux. For the firewall, I opened port 8080 permanently in `firewalld` and reloaded it. I tested from another device on my network using the server's IP address.
 >
