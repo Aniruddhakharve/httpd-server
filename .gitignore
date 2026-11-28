@@ -1,0 +1,9 @@
+# Local secrets & environment variables
+.env
+.env.*
+ngrok.yml
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
