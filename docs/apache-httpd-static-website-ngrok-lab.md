@@ -1,0 +1,2640 @@
+# Apache HTTPD Static Website Lab: Install, Secure, and Publish with ngrok
+
+> A hands-on Linux System Administrator lab for **RHEL**, **CentOS Stream**, and **Fedora**. Install Apache HTTP Server (`httpd`), host a static website, configure SELinux and firewalld, and expose the site to the internet with ngrok.
+
+| | |
+|---|---|
+| **Audience** | Beginners who know basic Linux commands and want to learn Apache administration |
+| **Distributions** | RHEL 9 / 10, CentOS Stream 9 / 10, Fedora (current releases: 44 and 45 at the time of writing) |
+| **Package manager** | `dnf` |
+| **Estimated time** | 60–90 minutes |
+| **Last reviewed** | 28 November 2026. The ngrok steps were checked against ngrok's official documentation. |
+
+---
+
+## Table of Contents
+
+- [Conventions Used in This Guide](#conventions-used-in-this-guide)
+- [1. Introduction](#1-introduction)
+- [2. Lab Environment and Prerequisites](#2-lab-environment-and-prerequisites)
+- [3. Installing Apache HTTPD](#3-installing-apache-httpd)
+- [4. Understanding HTTPD Configuration Files and Directories](#4-understanding-httpd-configuration-files-and-directories)
+- [5. Understanding and Modifying httpd.conf](#5-understanding-and-modifying-httpdconf)
+- [6. Hosting a Static Website](#6-hosting-a-static-website)
+- [7. SELinux Configuration](#7-selinux-configuration)
+- [8. Configuring firewalld](#8-configuring-firewalld)
+- [9. Accessing the Website Through a Browser](#9-accessing-the-website-through-a-browser)
+- [10. Installing and Configuring ngrok](#10-installing-and-configuring-ngrok)
+- [11. Complete End-to-End Practical Lab](#11-complete-end-to-end-practical-lab)
+- [12. Troubleshooting Guide](#12-troubleshooting-guide)
+- [13. Important Linux Commands Cheat Sheet](#13-important-linux-commands-cheat-sheet)
+- [14. Interview Questions and Answers](#14-interview-questions-and-answers)
+- [15. How to Explain This Lab in an Interview](#15-how-to-explain-this-lab-in-an-interview)
+- [References](#references)
+
+---
+
+## Conventions Used in This Guide
+
+### Root vs. sudo
+
+Most commands in this lab change the system, so they need administrator rights. There are two ways to get them. Pick one and stay consistent.
+
+| Method | How it looks | When to use it |
+|---|---|---|
+| **`sudo` (used in this guide)** | `sudo dnf install -y httpd` | You are logged in as a normal user with sudo rights. Each privileged command is prefixed with `sudo`, which is auditable and follows least privilege. |
+| **Root shell** | Run `sudo -i` once, then `dnf install -y httpd` | You are logged in as `root`. Run the same commands **without** the `sudo` prefix. |
+| **No prefix** | `curl -I http://localhost` | The command needs no privileges, or it **must not** run as root. All `ngrok` commands belong here. |
+
+> [!NOTE]
+> Writing files uses `sudo tee` in this guide instead of `sudo echo "text" > file`. In the second form the **redirection** (`>`) is performed by your unprivileged shell, so it fails with "Permission denied" even though `echo` runs under `sudo`.
+
+### Placeholders
+
+Text in angle brackets is a placeholder that you must replace with your own value, for example `<server-ip>`. Everything else can be copied and pasted as is.
+
+### Callouts
+
+> [!NOTE]
+> Useful background information.
+
+> [!TIP]
+> A shortcut or good habit.
+
+> [!WARNING]
+> Something that commonly breaks or has a security impact.
+
+---
+
+## 1. Introduction
+
+### 1.1 What is Apache HTTP Server?
+
+**Apache HTTP Server** is a free, open-source web server maintained by the Apache Software Foundation. It has been in production since 1995. A web server is a program that listens on a network port, accepts requests from clients such as browsers, and returns web content: HTML pages, stylesheets, scripts, images, or the output of an application.
+
+Apache is **modular**. The core is small, and features such as TLS (`mod_ssl`), URL rewriting (`mod_rewrite`), and HTTP/2 (`mod_http2`) are loaded as modules only when needed.
+
+### 1.2 What is HTTPD?
+
+`httpd` is the name of the Apache **daemon** (the background process) on RHEL-family systems. The same name is used for the package, the binary, and the systemd service.
+
+| Item | Name on RHEL / CentOS Stream / Fedora | Name on Debian / Ubuntu |
+|---|---|---|
+| Package | `httpd` | `apache2` |
+| Service | `httpd.service` | `apache2.service` |
+| Main config | `/etc/httpd/conf/httpd.conf` | `/etc/apache2/apache2.conf` |
+| Default web root | `/var/www/html` | `/var/www/html` |
+
+### 1.3 How does a web server work?
+
+1. The server starts and **listens** on a TCP port (80 for HTTP, 443 for HTTPS).
+2. A client connects and sends an **HTTP request** such as `GET /index.html`.
+3. The server maps the URL to a file or to application code, using its configuration.
+4. The server sends back an **HTTP response**: a status code (`200 OK`, `404 Not Found`, `403 Forbidden`), headers, and the content.
+5. The server records the request in its **access log** and any problem in its **error log**.
+
+### 1.4 Apache HTTP Server vs. Nginx
+
+| Aspect | Apache HTTP Server (`httpd`) | Nginx |
+|---|---|---|
+| Architecture | Multi-Processing Modules (MPMs): `event` (default on RHEL-family), `worker`, `prefork` | Event-driven, asynchronous master/worker model |
+| Configuration | Hierarchical, with optional per-directory overrides through `.htaccess` | Central configuration only, no `.htaccess` |
+| Modules | Loaded at runtime with `LoadModule` | Compiled in, or loaded as dynamic modules |
+| Dynamic content | Handlers and modules, or `mod_proxy_fcgi` to PHP-FPM | Proxies to PHP-FPM or application servers |
+| Typical strengths | Flexibility, mature module ecosystem, easy per-site overrides | Very high concurrency at low memory, reverse proxy and load balancing |
+| Service name | `httpd` | `nginx` |
+
+Both are excellent. Apache is common in traditional Linux hosting and enterprise environments, and Nginx is common as a reverse proxy in front of applications. Both are available in the RHEL-family repositories.
+
+### 1.5 What is a static website?
+
+A **static website** consists of files that the server sends exactly as they are stored: HTML, CSS, JavaScript, and images. The server does no processing per request. A **dynamic website** builds each page at request time, using PHP, Python, a database, or similar.
+
+| | Static | Dynamic |
+|---|---|---|
+| Content | Fixed files | Generated per request |
+| Server needs | Just a web server | Web server plus runtime and often a database |
+| Speed and security | Fast, small attack surface | Slower, larger attack surface |
+| Example | Portfolio, documentation, landing page | Online shop, forum, dashboard |
+
+### 1.6 Client–server request architecture
+
+```mermaid
+flowchart LR
+    A["Browser (client)"] -->|"1. HTTP request: GET /index.html"| B["Apache httpd (listening on TCP 80)"]
+    B -->|"2. Map URL to a file under DocumentRoot"| C[("/var/www/html")]
+    C -->|"3. File contents"| B
+    B -->|"4. HTTP response: 200 OK + HTML"| A
+```
+
+### 1.7 How a browser communicates with an HTTPD server
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant D as DNS server
+    participant S as Apache httpd
+    B->>D: Resolve www.example.com
+    D-->>B: 203.0.113.10
+    B->>S: TCP three-way handshake (port 80 or 443)
+    B->>S: GET /index.html HTTP/1.1
+    S-->>B: 200 OK + index.html
+    B->>S: GET /style.css, /script.js, /images/logo.svg
+    S-->>B: 200 OK + each file
+    Note over B: The browser renders the page
+```
+
+A single page view is usually **several** requests: the HTML first, then every CSS, JavaScript, and image file that the HTML references. Each request is a line in `access_log`.
+
+---
+
+## 2. Lab Environment and Prerequisites
+
+### 2.1 What you need
+
+| Requirement | Details |
+|---|---|
+| Linux machine | RHEL 9/10, CentOS Stream 9/10, or Fedora. A VM is ideal. |
+| Privileges | `root`, or a user with `sudo` rights |
+| Internet access | To download packages and to reach ngrok |
+| Static website | HTML, CSS, JavaScript, and images. You will create a sample site in this lab. |
+| A browser | On the host system or on another machine on the same network |
+| A second network | A phone on mobile data is perfect for testing the public ngrok URL |
+| ngrok account | Free account at <https://ngrok.com/> (created in [Section 10](#10-installing-and-configuring-ngrok)) |
+
+### 2.2 Check the distribution and version
+
+```bash
+cat /etc/os-release
+```
+
+Look at three fields:
+
+| Field | RHEL | CentOS Stream | Fedora |
+|---|---|---|---|
+| `NAME` | `"Red Hat Enterprise Linux"` | `"CentOS Stream"` | `"Fedora Linux"` |
+| `ID` | `"rhel"` | `"centos"` | `fedora` |
+| `VERSION_ID` | `"9.x"` or `"10.x"` | `"9"` or `"10"` | `44` or `45` |
+
+### 2.3 Check the system IP address
+
+```bash
+ip addr
+hostname -I
+```
+
+- `ip addr` lists every network interface and its addresses. Look for the `inet` line of your main interface, for example `inet 192.168.1.100/24` on `ens160` or `enp0s3`.
+- `hostname -I` prints only the assigned IP addresses, separated by spaces.
+
+```text
+192.168.1.100
+```
+
+For a shorter view, use `ip -4 -br addr`.
+
+> [!TIP]
+> If `hostname -I` prints several addresses (Docker, libvirt, VPN), pick the one on the same network as your client machine.
+
+### 2.4 Confirm sudo rights and internet access
+
+```bash
+sudo id
+getent hosts ngrok.com
+curl -sI https://ngrok.com
+```
+
+`sudo id` should print `uid=0(root)`. `getent hosts` proves that DNS works, and `curl -sI` proves that outbound HTTPS works. The first line of the curl output should look like `HTTP/2 200` or a `3xx` redirect.
+
+### 2.5 Differences between RHEL, CentOS Stream, and Fedora
+
+The Apache commands in this lab are the same on all three distributions. These are the differences that matter to you.
+
+| Area | RHEL | CentOS Stream | Fedora |
+|---|---|---|---|
+| Subscription | **Required** to use the official repositories. Free Developer subscription available. Run `sudo subscription-manager register` | None | None |
+| Release model | Stable major versions with long support | Rolling "preview" of the next RHEL minor release | New release roughly every 6 months, each supported about 13 months |
+| `dnf` version | DNF 4 | DNF 4 | DNF 5 (since Fedora 41) |
+| `httpd` package | `httpd` (in AppStream) | `httpd` (in AppStream) | `httpd` |
+| Apache version | 2.4.x, fixed per major release (security fixes are backported) | 2.4.x | 2.4.x, usually the newest |
+| Apache user and group | `apache` / `apache` | `apache` / `apache` | `apache` / `apache` |
+| Default `firewalld` zone | `public` | `public` | `FedoraWorkstation` (Workstation edition) or `FedoraServer` (Server edition) |
+| SELinux | Enforcing | Enforcing | Enforcing |
+| Default test page branding | Red Hat | CentOS | Fedora |
+
+> [!NOTE]
+> On **RHEL**, `dnf` cannot see `httpd` until the system is registered. If `sudo dnf install httpd` says "No match for argument", run `sudo subscription-manager register` and try again.
+
+> [!NOTE]
+> `dnf` is `dnf4` on RHEL and CentOS Stream and `dnf5` on current Fedora. The commands used in this lab (`update`, `install`, `remove`, `list`) work in both. Check which one you have with `dnf --version`.
+
+---
+
+## 3. Installing Apache HTTPD
+
+At the end of this section, Apache is installed, running, enabled at boot, and listening on port 80.
+
+### 3.1 Update the package metadata and installed packages
+
+```bash
+sudo dnf update -y
+```
+
+- `dnf update` refreshes repository metadata and upgrades installed packages. On DNF, `update` is an alias of `upgrade`.
+- `-y` answers "yes" to the confirmation prompt automatically.
+- Starting from a fully updated system avoids installing older versions of dependencies.
+
+> [!TIP]
+> If a new kernel was installed, reboot with `sudo reboot` before continuing.
+
+### 3.2 Install the httpd package
+
+```bash
+sudo dnf install -y httpd
+```
+
+This installs the web server and its dependencies. Confirm it:
+
+```bash
+rpm -q httpd
+```
+
+```text
+httpd-2.4.<minor>-<release>.<dist>.x86_64
+```
+
+### 3.3 Check the installed version
+
+```bash
+sudo httpd -v
+```
+
+```text
+Server version: Apache/2.4.<minor> (Red Hat Enterprise Linux)
+Server built:   <build date>
+```
+
+The text in parentheses shows your distribution: `(Red Hat Enterprise Linux)`, `(CentOS Stream)`, or `(Fedora Linux)`.
+
+### 3.4 Start the HTTPD service
+
+```bash
+sudo systemctl start httpd
+```
+
+`systemctl start` starts the service **now**. It does not make it start at boot.
+
+### 3.5 Enable HTTPD at boot
+
+```bash
+sudo systemctl enable httpd
+```
+
+`systemctl enable` creates the symlink that makes systemd start `httpd` on every boot.
+
+> [!TIP]
+> `sudo systemctl enable --now httpd` does both steps in one command.
+
+### 3.6 Check the service status
+
+```bash
+sudo systemctl status httpd
+```
+
+```text
+● httpd.service - The Apache HTTP Server
+     Loaded: loaded (/usr/lib/systemd/system/httpd.service; enabled; preset: disabled)
+     Active: active (running) since <date and time>
+       Docs: man:httpd.service(8)
+   Main PID: <pid> (httpd)
+     Status: "Total requests: 0; Idle/Busy workers 100/0;Requests/sec: 0; Bytes served/sec:   0 B/sec"
+```
+
+Look for `enabled` (starts at boot) and `active (running)`. Press `q` to leave the status view.
+
+### 3.7 Verify that HTTPD is listening on port 80
+
+```bash
+sudo ss -tulnp | grep httpd
+```
+
+| Option | Meaning |
+|---|---|
+| `-t` | TCP sockets |
+| `-u` | UDP sockets (Apache does not use UDP by default, so none will match) |
+| `-l` | Listening sockets only |
+| `-n` | Show numeric ports instead of service names |
+| `-p` | Show the owning process (needs `sudo` to see processes you do not own) |
+
+```text
+tcp   LISTEN 0      511                *:80              *:*    users:(("httpd",pid=1234,fd=4),("httpd",pid=1233,fd=4),("httpd",pid=1232,fd=4),("httpd",pid=1231,fd=4))
+```
+
+`*:80` means "port 80 on all network interfaces". `sudo ss -tlnp | grep httpd` gives the same result for TCP only.
+
+### 3.8 First test
+
+```bash
+curl -I http://localhost
+```
+
+```text
+HTTP/1.1 403 Forbidden
+Date: <date>
+Server: Apache/2.4.<minor> (Red Hat Enterprise Linux)
+```
+
+> [!NOTE]
+> A **403** here is normal on a fresh install. The default `welcome.conf` returns the **Apache Test Page** with a `403` status because `/var/www/html` is empty. It disappears as soon as you add an `index.html`.
+
+> [!WARNING]
+> Installing and starting Apache does **not** open the firewall. The test above works because it runs on the same machine. Other machines are blocked until you configure `firewalld` in [Section 8](#8-configuring-firewalld).
+
+---
+## 4. Understanding HTTPD Configuration Files and Directories
+
+Knowing **where things live** is the most important skill in Apache administration. Almost every problem is solved by finding the right file or log.
+
+### 4.1 Layout of `/etc/httpd/` (abbreviated)
+
+```text
+/etc/httpd/
+├── conf/
+│   └── httpd.conf          <- the main configuration file
+├── conf.d/                 <- drop-in configuration files (*.conf)
+│   ├── autoindex.conf
+│   ├── userdir.conf
+│   └── welcome.conf        <- produces the "Apache Test Page"
+├── conf.modules.d/         <- LoadModule files (*.conf)
+│   ├── 00-base.conf
+│   ├── 00-mpm.conf
+│   └── ...
+├── logs    -> /var/log/httpd       (symlink)
+├── modules -> /usr/lib64/httpd/modules   (symlink)
+└── run     -> /run/httpd           (symlink)
+```
+
+The exact file list varies with the installed packages. For example, `mod_ssl` adds `conf.d/ssl.conf`.
+
+### 4.2 What each file and directory does
+
+| Path | Purpose | When an administrator modifies it |
+|---|---|---|
+| `/etc/httpd/` | The **ServerRoot**. Parent of all Apache configuration. Relative paths in the config are relative to it. | Rarely. You navigate through it, but edit files inside it. |
+| `/etc/httpd/conf/httpd.conf` | The **primary** configuration file: global settings such as `Listen`, `ServerName`, `DocumentRoot`, `User`/`Group`, and the include rules. | To change global behavior: port, default document root, server name, logging defaults. |
+| `/etc/httpd/conf.d/` | Extra configuration snippets, loaded automatically. Holds virtual hosts, `ssl.conf`, `welcome.conf`, and per-application settings. | To add a site or an app (create **your own** `.conf` file). Avoid editing files owned by packages. |
+| `/etc/httpd/conf.modules.d/` | Files that load Apache modules with `LoadModule`, and select the MPM. | To enable or disable a module, or to change the MPM. |
+| `/var/www/html/` | The **default DocumentRoot**: the folder that holds the website files. | To publish content in the default location. |
+| `/var/log/httpd/access_log` | One line per request: client IP, time, URL, status code, size. | You **read** it for traffic analysis and to confirm that requests arrive. |
+| `/var/log/httpd/error_log` | Startup messages, warnings, and errors: permission problems, config issues, denied requests. | You **read** it first when something fails. |
+| `/usr/lib/systemd/system/httpd.service` | The systemd unit shipped by the package: how the service starts, stops, and reloads. | Do **not** edit it. Run `sudo systemctl edit httpd` to create an override in `/etc/systemd/system/httpd.service.d/`. |
+
+### 4.3 Which file holds the primary configuration?
+
+`/etc/httpd/conf/httpd.conf`. It is the only file Apache reads directly. Every other file is loaded because `httpd.conf` says so.
+
+### 4.4 How Apache loads additional configuration files
+
+Near the top and bottom of `httpd.conf` you will find:
+
+```apache
+Include conf.modules.d/*.conf
+...
+IncludeOptional conf.d/*.conf
+```
+
+- Paths are relative to `ServerRoot` (`/etc/httpd`).
+- Files are loaded in **alphabetical order**, which is why many files start with numbers such as `00-` or `10-`.
+- `Include` fails if the pattern matches nothing. `IncludeOptional` does not, so it is safe for `conf.d/`, which can be empty.
+- `conf.d/` is read **last**. A directive in a drop-in file can therefore override a directive in `httpd.conf` (for single-value directives such as `DocumentRoot`).
+
+See the full list of files that Apache actually loads:
+
+```bash
+sudo httpd -t -D DUMP_INCLUDES
+```
+
+### 4.5 Why additional configuration files go in `conf.d/`
+
+- **Safe upgrades.** `httpd.conf` is a package-managed file. If you edit it and the package updates, `dnf` saves the new default as `httpd.conf.rpmnew` and you must merge changes by hand. Your own files in `conf.d/` are never touched.
+- **Modularity.** One file per site or application is easy to read, copy, disable (rename it to `.conf.disabled`), and keep in version control.
+- **Less risk.** A mistake in one small file is easier to find than one in a 600-line file.
+
+### 4.6 What are Apache Virtual Hosts?
+
+A **Virtual Host** lets **one** Apache instance serve **many** websites. Apache chooses the site by the IP address, the port, and the `Host:` header that the browser sends, so `www.site-a.com` and `www.site-b.com` can share one server and one IP address. You will configure one in [Section 5.4](#54-virtual-hosts).
+
+### 4.7 Where are website files, and where are the logs?
+
+| What | Default location |
+|---|---|
+| Website files | `/var/www/html/` |
+| CGI scripts | `/var/www/cgi-bin/` |
+| Access log | `/var/log/httpd/access_log` |
+| Error log | `/var/log/httpd/error_log` |
+| Service log (systemd) | `sudo journalctl -u httpd` |
+
+Watch logs live while testing:
+
+```bash
+sudo tail -f /var/log/httpd/access_log /var/log/httpd/error_log
+```
+
+Press `Ctrl+C` to stop.
+
+---
+
+## 5. Understanding and Modifying httpd.conf
+
+> [!NOTE]
+> **How Sections 5 to 9 fit together.** They build on each other on a single machine. Section 5.2 changes the port to **8080** and Section 5.3 changes the DocumentRoot to **/var/www/mywebsite**. Keep these changes for Sections 6 to 9. [Section 11](#11-complete-end-to-end-practical-lab) is a clean, start-to-finish run on a fresh machine and uses `/var/www/company-website`.
+
+> [!TIP]
+> Before editing any file, make a backup that preserves permissions and the SELinux context:
+> ```bash
+> sudo cp -p /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak
+> ```
+
+### 5.1 Server configuration directives
+
+Show the key lines of the default file:
+
+```bash
+grep -E '^(ServerRoot|Listen|Include|ServerAdmin|#ServerName|DocumentRoot|IncludeOptional)' /etc/httpd/conf/httpd.conf
+```
+
+```text
+ServerRoot "/etc/httpd"
+Listen 80
+Include conf.modules.d/*.conf
+ServerAdmin root@localhost
+#ServerName www.example.com:80
+DocumentRoot "/var/www/html"
+IncludeOptional conf.d/*.conf
+```
+
+| Directive | Default | Purpose |
+|---|---|---|
+| `ServerRoot` | `"/etc/httpd"` | Base directory for Apache's own files (`conf/`, `logs/`, `modules/`). It is **not** where the website lives. |
+| `Listen` | `80` | The IP address and/or port Apache binds to. No `Listen` means no web server. |
+| `ServerAdmin` | `root@localhost` | The administrator's email shown on some error pages. Set it to a real address in production. |
+| `ServerName` | commented out | The hostname that the server uses to identify itself. It is used for virtual host matching and self-referencing URLs. If it is missing, Apache warns at every check. |
+| `IncludeOptional` | `conf.d/*.conf` | Loads other config files. No error if nothing matches. |
+
+#### Fix the `AH00558` warning
+
+Without `ServerName`, `httpd -t` prints this warning:
+
+```text
+AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using fe80::a00:27ff:fe4e:66a1. Set the 'ServerName' directive globally to suppress this message
+Syntax OK
+```
+
+Set a global `ServerName` in your own drop-in file (use your real hostname in production):
+
+```bash
+echo "ServerName localhost" | sudo tee /etc/httpd/conf.d/00-servername.conf > /dev/null
+sudo httpd -t
+```
+
+```text
+Syntax OK
+```
+
+### 5.2 Changing the default HTTP port from 80 to 8080
+
+**Why change it?** Port 80 may already be used by another service, a policy may require a non-standard port, or you may run several web servers on one host.
+
+**Step 1. Locate the `Listen` directive**
+
+```bash
+grep -n '^Listen' /etc/httpd/conf/httpd.conf
+```
+
+```text
+<line>:Listen 80
+```
+
+**Step 2. Modify the configuration**
+
+Edit with `sudo vi /etc/httpd/conf/httpd.conf` (or `sudo nano`) and change the line, or do it with one command:
+
+```bash
+sudo cp -p /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak
+sudo sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
+grep -n '^Listen' /etc/httpd/conf/httpd.conf
+```
+
+```text
+<line>:Listen 8080
+```
+
+**Step 3. Understand the `Listen` directive**
+
+| Form | Meaning |
+|---|---|
+| `Listen 8080` | Port 8080 on **all** IPv4 and IPv6 addresses |
+| `Listen 192.168.1.100:8080` | Port 8080 on **one** address only |
+| `Listen 127.0.0.1:8080` | Reachable **only from the server itself** |
+| Several `Listen` lines | Apache listens on every port listed, for example `Listen 80` and `Listen 8080` |
+
+**Step 4. Validate the configuration**
+
+```bash
+sudo httpd -t
+```
+
+```text
+Syntax OK
+```
+
+`httpd -t` parses all configuration files **without** touching the running service. Make this a habit: never restart Apache before you see `Syntax OK`.
+
+**Step 5. Restart HTTPD**
+
+```bash
+sudo systemctl restart httpd
+```
+
+| Command | What it does | Use it for |
+|---|---|---|
+| `systemctl reload httpd` | Graceful reload. Apache re-reads the config. Existing requests finish and no downtime occurs. | Content, `DocumentRoot`, virtual host, and most directive changes |
+| `systemctl restart httpd` | Stops and starts the service. Connections drop briefly. | `Listen` (port) changes, module changes, anything unclear |
+
+**Step 6. Verify the listening port**
+
+```bash
+sudo ss -tulnp | grep httpd
+```
+
+```text
+tcp   LISTEN 0      511                *:8080            *:*    users:(("httpd",pid=2345,fd=4),...)
+```
+
+Port 80 is no longer listed. Test locally:
+
+```bash
+curl -I http://localhost:8080
+```
+
+**Step 7. What happens when the firewall is not configured for the new port?**
+
+- Apache **is** listening, and `curl http://localhost:8080` works on the server itself.
+- From **another machine** the connection fails, because `firewalld` still allows only the ports and services in its rules.
+
+```text
+curl: (7) Failed to connect to 192.168.1.100 port 8080: No route to host
+```
+
+Depending on the zone's target and any network firewall in between, you may see `No route to host` or a timeout. `Connection refused` is different. It means the packet **did** reach the server but nothing was listening on that port. Fix the firewall in [Section 8](#8-configuring-firewalld).
+
+> [!NOTE]
+> **SELinux and ports.** By default, SELinux lets `httpd` bind to ports 80, 81, 443, 488, 8008, 8009, 8443, 9000, and 8080. If you choose a different port (for example 8888), label it first:
+> ```bash
+> sudo semanage port -a -t http_port_t -p tcp 8888
+> ```
+> Check the current list with `sudo semanage port -l | grep -E 'http_port_t|http_cache_port_t'`. The `semanage` tool is installed in [Section 7](#7-selinux-configuration).
+
+**Keep port 8080 for the rest of this guide.**
+
+### 5.3 Changing the DocumentRoot
+
+**What is DocumentRoot?** It is the directory on disk that corresponds to the URL `/`. A request for `http://server/about.html` makes Apache look for `<DocumentRoot>/about.html`. Visitors never see the path itself.
+
+**Default:** `/var/www/html`  **New:** `/var/www/mywebsite`
+
+**Step 1. Create the new directory**
+
+```bash
+sudo mkdir -p /var/www/mywebsite
+echo "<h1>DocumentRoot test</h1>" | sudo tee /var/www/mywebsite/index.html > /dev/null
+```
+
+**Step 2. Edit `httpd.conf`**
+
+Change **two** places: the `DocumentRoot` line and the matching `<Directory>` block. You can edit by hand, or run this command (it is safe to run more than once):
+
+```bash
+sudo sed -i \
+  -e 's|^DocumentRoot "/var/www/html"|DocumentRoot "/var/www/mywebsite"|' \
+  -e 's|^<Directory "/var/www/html">|<Directory "/var/www/mywebsite">|' \
+  /etc/httpd/conf/httpd.conf
+grep -nE '^(DocumentRoot|<Directory "/var/www/mywebsite">)' /etc/httpd/conf/httpd.conf
+```
+
+```text
+<line>:DocumentRoot "/var/www/mywebsite"
+<line>:<Directory "/var/www/mywebsite">
+```
+
+**The complete relevant configuration after the change**
+
+```apache
+# The directory out of which Apache serves your documents.
+DocumentRoot "/var/www/mywebsite"
+
+# Relax access to content within /var/www (shipped default).
+<Directory "/var/www">
+    AllowOverride None
+    Require all granted
+</Directory>
+
+# Rules for the NEW document root.
+<Directory "/var/www/mywebsite">
+    Options -Indexes +FollowSymLinks
+    AllowOverride None
+    Require all granted
+    DirectoryIndex index.html
+</Directory>
+```
+
+> [!NOTE]
+> The default file has `Options Indexes FollowSymLinks` in this block. The example above uses `-Indexes` to **disable directory listings**. A visitor who requests a folder without an `index.html` then gets `403 Forbidden` instead of a list of your files.
+
+**Step 3. Validate and reload**
+
+```bash
+sudo httpd -t
+sudo systemctl reload httpd
+curl http://localhost:8080
+```
+
+```text
+<h1>DocumentRoot test</h1>
+```
+
+**The directives explained**
+
+| Directive | What it does | Why it matters |
+|---|---|---|
+| `DocumentRoot` | Maps the URL `/` to a directory on disk | The server returns files from here |
+| `<Directory "path">` | Starts a block of rules that apply to that directory and everything below it | Access control and options are attached to **filesystem paths** |
+| `Options` | Enables or disables per-directory features. `Indexes` shows a file list when there is no index file. `FollowSymLinks` follows symbolic links. | `-Indexes` prevents accidental exposure of file lists |
+| `AllowOverride` | Which settings `.htaccess` files may override. `None` ignores `.htaccess` completely. | `None` is faster (no lookup in every directory) and safer. Use it for static sites. |
+| `Require all granted` | Apache 2.4 authorization: allow every client. Alternatives: `Require all denied`, `Require ip 192.168.1.0/24`. | Without a granting rule, the request is denied |
+| `DirectoryIndex` | The file served when the URL names a directory, in order of preference, for example `DirectoryIndex index.html index.htm` | Controls what `/` returns |
+
+**Why must the `<Directory>` block match the new document root?**
+
+Apache's default configuration starts with a deny-by-default rule:
+
+```apache
+<Directory />
+    AllowOverride none
+    Require all denied
+</Directory>
+```
+
+Access is granted only to the directories that you **explicitly** open with `Require all granted`. If `DocumentRoot` points to a folder that no `<Directory>` block covers, Apache denies the request with `403 Forbidden` and logs `AH01630: client denied by server configuration`. That is why the `<Directory>` path must be the new document root, or a parent of it that already grants access.
+
+> [!NOTE]
+> `/var/www/mywebsite` is **already** covered by the shipped `<Directory "/var/www">` block. Keep a dedicated, explicit block anyway. It documents your intent and keeps working if the default block changes. If you place the site **outside** `/var/www`, for example `/data/mywebsite`, the dedicated block is **mandatory**, and so is an SELinux label ([Section 7](#7-selinux-configuration)).
+
+### 5.4 Virtual Hosts
+
+**What are they and why use them?** A virtual host defines an independent website inside one Apache server, with its own domain name, document root, and logs. One server can therefore host `www.company.com`, `blog.company.com`, and `intranet.company.com`.
+
+**A basic VirtualHost for a static website** (reference example, not required for the lab). Create `/etc/httpd/conf.d/mywebsite.conf`:
+
+```bash
+sudo tee /etc/httpd/conf.d/mywebsite.conf > /dev/null << 'EOF'
+<VirtualHost *:8080>
+    ServerName www.mywebsite.local
+    ServerAlias mywebsite.local
+    ServerAdmin webmaster@mywebsite.local
+    DocumentRoot "/var/www/mywebsite"
+
+    <Directory "/var/www/mywebsite">
+        Options -Indexes +FollowSymLinks
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    ErrorLog  "logs/mywebsite_error.log"
+    CustomLog "logs/mywebsite_access.log" combined
+</VirtualHost>
+EOF
+sudo httpd -t
+sudo httpd -S
+sudo systemctl reload httpd
+```
+
+`httpd -S` prints how Apache interpreted your virtual hosts, which is the best way to debug them.
+
+| Directive | Meaning |
+|---|---|
+| `<VirtualHost *:8080>` | This block applies to requests that arrive on **any** IP, port 8080. The port must match a `Listen` directive. |
+| `ServerName` | The main hostname for this site. Apache compares it with the browser's `Host:` header. |
+| `ServerAlias` | Additional names for the same site |
+| `DocumentRoot` | The folder that holds **this** site's files |
+| `ErrorLog` | Where this site writes its errors. A relative path such as `logs/...` resolves to `/etc/httpd/logs/` which is `/var/log/httpd/`. |
+| `CustomLog ... combined` | Where this site writes its access log, using the `combined` format (client, time, request, status, size, referrer, user agent) |
+
+**Test a virtual host without DNS** by sending the `Host:` header yourself:
+
+```bash
+curl -H "Host: www.mywebsite.local" http://localhost:8080
+```
+
+> [!WARNING]
+> With name-based virtual hosts, a request whose `Host:` header matches **no** `ServerName` or `ServerAlias` is served by the **first** virtual host that Apache loads. Public tunnel URLs (Section 10) send their own hostname, so make your site's virtual host the first one loaded (for example by naming the file `00-mywebsite.conf`), or add a matching `ServerAlias`.
+
+> [!TIP]
+> To keep the lab simple, remove the example virtual host before continuing, because the global `DocumentRoot` already serves the site:
+> ```bash
+> sudo rm -f /etc/httpd/conf.d/mywebsite.conf
+> sudo systemctl reload httpd
+> ```
+
+**Editing `httpd.conf` directly vs. a separate file in `conf.d/`**
+
+| | Edit `httpd.conf` | Separate file in `conf.d/` |
+|---|---|---|
+| Best for | Global settings: `Listen`, `ServerName`, default `DocumentRoot` | Per-site and per-application settings |
+| Package upgrades | A changed file produces `httpd.conf.rpmnew` to merge manually | Your files are never overwritten |
+| Enable / disable | Comment out lines | Rename the file (`.conf` to `.conf.disabled`) |
+| Readability and review | One long file | One short file per purpose |
+| Rollback | Restore a backup | Delete or rename the file |
+
+The rule of thumb for administrators: **global defaults in `httpd.conf`, everything site-specific in `conf.d/`**. (Debian-family systems use `sites-available/` and `sites-enabled/`. RHEL-family systems use `conf.d/`.)
+
+---
+## 6. Hosting a Static Website
+
+In this section you create a small website with HTML, CSS, JavaScript, and an image, set ownership and permissions, and serve it from `/var/www/mywebsite` on port 8080.
+
+### 6.1 Step 1. Create the website directory
+
+```bash
+sudo mkdir -p /var/www/mywebsite/images
+```
+
+`mkdir -p` creates the directory and any missing parents, and does not fail if it already exists.
+
+### 6.2 Step 2 and 3. Create `index.html` (a basic HTML website)
+
+`index.html` is the default file Apache serves for `/` (see `DirectoryIndex`).
+
+```bash
+sudo tee /var/www/mywebsite/index.html > /dev/null << 'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Apache Lab Website</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <img src="images/logo.svg" alt="Site logo" width="96" height="96">
+    <h1>Hello from Apache HTTPD</h1>
+    <p>This static website is served by <strong>httpd</strong> on a RHEL-family Linux server.</p>
+    <button id="info-button" type="button">Show page details</button>
+    <p id="info" aria-live="polite"></p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>What this lab covers</h2>
+      <ul>
+        <li>Installing and configuring Apache HTTPD</li>
+        <li>Hosting static HTML, CSS, JavaScript, and images</li>
+        <li>Configuring SELinux and firewalld</li>
+        <li>Publishing the site to the internet with ngrok</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Served by Apache HTTP Server</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
+EOF
+```
+
+### 6.3 Step 4. Add CSS, JavaScript, and an image
+
+**CSS** (`style.css`):
+
+```bash
+sudo tee /var/www/mywebsite/style.css > /dev/null << 'EOF'
+:root {
+  --brand: #c0392b;
+  --text: #222222;
+  --bg: #f4f6f8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.6;
+}
+
+.hero {
+  text-align: center;
+  padding: 3rem 1rem;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.hero button {
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: 6px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.card {
+  max-width: 640px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+footer {
+  text-align: center;
+  padding: 1rem;
+  color: #666666;
+}
+EOF
+```
+
+**JavaScript** (`script.js`). It shows the address the page was loaded from, which proves later that the same files are reachable through the private IP **and** the public ngrok URL:
+
+```bash
+sudo tee /var/www/mywebsite/script.js > /dev/null << 'EOF'
+document.getElementById("info-button").addEventListener("click", function () {
+  var info = document.getElementById("info");
+  info.textContent =
+    "Loaded from: " + window.location.href +
+    " | Local time: " + new Date().toLocaleTimeString();
+});
+EOF
+```
+
+**Image** (`images/logo.svg`). An SVG is plain text, so no binary file is needed:
+
+```bash
+sudo tee /var/www/mywebsite/images/logo.svg > /dev/null << 'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Site logo">
+  <circle cx="48" cy="48" r="44" fill="#ffffff"/>
+  <text x="48" y="64" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#c0392b">A</text>
+</svg>
+EOF
+```
+
+The result:
+
+```text
+/var/www/mywebsite/
+├── index.html
+├── style.css
+├── script.js
+└── images/
+    └── logo.svg
+```
+
+### 6.4 Step 5. Copy an existing static website into the document root
+
+If you already have a site, copy it instead of using the sample above:
+
+```bash
+# From a folder on the same server
+sudo cp -r ~/my-static-site/. /var/www/mywebsite/
+
+# From another machine (run on that machine), then move it into place on the server
+scp -r ./my-static-site/. <user>@<server-ip>:/tmp/site-upload/
+sudo cp -r /tmp/site-upload/. /var/www/mywebsite/
+```
+
+> [!WARNING]
+> Prefer `cp -r` over `mv`. A **copied** file gets the SELinux label of its new folder. A **moved** file keeps the label it had in your home directory, and Apache then answers `403 Forbidden`. You will see this on purpose in [Section 7](#7-selinux-configuration). Always run `sudo restorecon -Rv /var/www/mywebsite` after adding content.
+
+### 6.5 Step 6. Set correct ownership and permissions
+
+```bash
+sudo chown -R apache:apache /var/www/mywebsite
+sudo chmod -R 755 /var/www/mywebsite
+```
+
+**Ownership in simple language.** Every file belongs to one **user** and one **group**. Apache runs as the user `apache`. `chown -R apache:apache` means "make the user `apache` and the group `apache` the owner of this folder and everything inside it" (`-R` means recursive).
+
+**Permissions in simple language.** Each file has three sets of permissions, for the **owner**, the **group**, and **everyone else**. Each set is made of `r` (read = 4), `w` (write = 2), and `x` (execute = 1). Add the numbers for each set.
+
+| Mode | Symbolic | Meaning | Typical use |
+|---|---|---|---|
+| `755` | `rwxr-xr-x` | Owner can do everything. Group and others can read and enter. | **Directories** |
+| `644` | `rw-r--r--` | Owner can read and write. Group and others can read. | **Web files** (HTML, CSS, JS, images) |
+| `600` | `rw-------` | Only the owner | Secrets such as an ngrok config file |
+
+Two rules to remember:
+
+1. Apache must be able to **read** each file.
+2. Apache needs the **execute (`x`)** permission on **every directory in the path** to enter it. A single directory with mode `700` anywhere in the path (for example your home directory) blocks access.
+
+`chmod -R 755` works, but it makes ordinary files executable, which they do not need to be. The better practice is to treat directories and files separately:
+
+```bash
+sudo find /var/www/mywebsite -type d -exec chmod 755 {} \;
+sudo find /var/www/mywebsite -type f -exec chmod 644 {} \;
+```
+
+Check the result:
+
+```bash
+ls -l /var/www/mywebsite
+```
+
+```text
+total 8
+drwxr-xr-x. 2 apache apache  24 Nov 28 10:00 images
+-rw-r--r--. 1 apache apache 1064 Nov 28 10:00 index.html
+-rw-r--r--. 1 apache apache 252 Nov 28 10:00 script.js
+-rw-r--r--. 1 apache apache 714 Nov 28 10:00 style.css
+```
+
+The `.` after the permissions means that the file has an SELinux context.
+
+> [!TIP]
+> **Production hardening.** Apache only needs to *read* static content. Owning the files by `root` (or by a deploy user) and keeping them world-readable means that a compromised web process cannot **modify** your site: `sudo chown -R root:root /var/www/mywebsite`. This lab uses `apache:apache` for simplicity.
+
+### 6.6 Step 7. Configure Apache to serve the website
+
+If you completed [Section 5.3](#53-changing-the-documentroot), Apache is already configured. Verify it. If not, this command applies the change (it is safe to run twice):
+
+```bash
+sudo sed -i \
+  -e 's|^DocumentRoot "/var/www/html"|DocumentRoot "/var/www/mywebsite"|' \
+  -e 's|^<Directory "/var/www/html">|<Directory "/var/www/mywebsite">|' \
+  /etc/httpd/conf/httpd.conf
+grep -nE '^(DocumentRoot|<Directory "/var/www/mywebsite">)' /etc/httpd/conf/httpd.conf
+```
+
+```text
+<line>:DocumentRoot "/var/www/mywebsite"
+<line>:<Directory "/var/www/mywebsite">
+```
+
+### 6.7 Step 8 and 9. Validate the configuration and restart HTTPD
+
+```bash
+sudo httpd -t
+sudo systemctl restart httpd
+```
+
+```text
+Syntax OK
+```
+
+### 6.8 Step 10. Test the website locally
+
+```bash
+curl -I http://localhost:8080
+```
+
+```text
+HTTP/1.1 200 OK
+Date: <date>
+Server: Apache/2.4.<minor> (Red Hat Enterprise Linux)
+Last-Modified: <date>
+Content-Length: <bytes>
+Content-Type: text/html; charset=UTF-8
+```
+
+Check that the CSS, JavaScript, and image are also served with the correct types:
+
+```bash
+curl -sI http://localhost:8080/style.css | grep -i content-type
+curl -sI http://localhost:8080/script.js | grep -i content-type
+curl -sI http://localhost:8080/images/logo.svg | grep -i content-type
+```
+
+```text
+Content-Type: text/css; charset=UTF-8
+Content-Type: text/javascript; charset=UTF-8
+Content-Type: image/svg+xml
+```
+
+(`script.js` may show `application/javascript` on some versions. Both are fine.)
+
+See the requests in the access log:
+
+```bash
+sudo tail -n 5 /var/log/httpd/access_log
+```
+
+```text
+::1 - - [28/Nov/2026:10:05:12 +0000] "GET /style.css HTTP/1.1" 200 714 "-" "curl/8.x"
+```
+
+> [!NOTE]
+> If you get `403 Forbidden`, continue to Section 7. The cause is very often an SELinux label or a directory permission.
+
+---
+
+## 7. SELinux Configuration
+
+### 7.1 What is SELinux?
+
+**SELinux** (Security-Enhanced Linux) is a **mandatory access control** (MAC) system in the Linux kernel. Normal Linux permissions (owner/group/mode, called DAC) answer "is this *user* allowed?". SELinux adds a second, independent question: "is this *process type* allowed to touch this *file type*?". **Both** checks must pass.
+
+Every process and file has a **label** (security context). The `httpd` process runs in the domain `httpd_t`, and it may read files labeled `httpd_sys_content_t`. Everything else is denied by default. Even if Apache is exploited, the attacker is confined to what `httpd_t` is allowed to do.
+
+### 7.2 SELinux modes
+
+| Mode | Behavior | Use |
+|---|---|---|
+| **Enforcing** | Policy is applied. Violations are **blocked and logged**. | Normal, secure operation. Default on RHEL, CentOS Stream, and Fedora. |
+| **Permissive** | Policy is **not** applied. Violations are **only logged**. | Short-term diagnosis |
+| **Disabled** | SELinux is off and nothing is logged. | Not recommended. Re-enabling later requires a full filesystem relabel and a reboot. |
+
+### 7.3 How to check SELinux status
+
+```bash
+getenforce
+sestatus
+```
+
+```text
+Enforcing
+```
+
+```text
+SELinux status:                 enabled
+Loaded policy name:             targeted
+Current mode:                   enforcing
+Mode from config file:          enforcing
+```
+
+See the labels that Apache and your files use:
+
+```bash
+ps -eZ | grep httpd
+ls -Zd /var/www/html /var/www/mywebsite
+```
+
+```text
+system_u:system_r:httpd_t:s0    1234 ?        00:00:00 httpd
+system_u:object_r:httpd_sys_content_t:s0 /var/www/html
+unconfined_u:object_r:httpd_sys_content_t:s0 /var/www/mywebsite
+```
+
+### 7.4 Why changing DocumentRoot may require additional SELinux configuration
+
+A file's label depends on **where it was created** and **how it got there**. The default policy labels everything under `/var/www` as `httpd_sys_content_t`.
+
+| Situation | Resulting label | What to do |
+|---|---|---|
+| New files **created or copied (`cp`)** inside `/var/www/...` | Inherited from the parent folder: `httpd_sys_content_t` | Nothing. Run `restorecon` to be sure. |
+| Files **moved (`mv`)** from your home directory or `/tmp` | Keep the old label, such as `user_home_t` or `tmp_t` | `sudo restorecon -Rv <path>` |
+| A DocumentRoot **outside `/var/www`** (for example `/data/mywebsite`) | `default_t` or another wrong label | `semanage fcontext` **and** `restorecon` |
+
+#### Demonstration: see an SELinux denial and fix it
+
+```bash
+echo "<h1>I was moved</h1>" > ~/moved.html
+sudo mv ~/moved.html /var/www/mywebsite/moved.html
+ls -Z /var/www/mywebsite/moved.html
+curl -I http://localhost:8080/moved.html
+```
+
+```text
+unconfined_u:object_r:user_home_t:s0 /var/www/mywebsite/moved.html
+HTTP/1.1 403 Forbidden
+```
+
+The Linux permissions are fine (the file is world-readable), but `httpd_t` is not allowed to read `user_home_t`. Fix it:
+
+```bash
+sudo restorecon -v /var/www/mywebsite/moved.html
+curl -I http://localhost:8080/moved.html
+```
+
+```text
+Relabeled /var/www/mywebsite/moved.html from unconfined_u:object_r:user_home_t:s0 to unconfined_u:object_r:httpd_sys_content_t:s0
+HTTP/1.1 200 OK
+```
+
+Clean up the test file:
+
+```bash
+sudo rm -f /var/www/mywebsite/moved.html
+```
+
+#### Configure SELinux for a custom DocumentRoot outside `/var/www`
+
+This is the full procedure when you use a path such as `/data/mywebsite`:
+
+```bash
+# 1. Install the SELinux management tools (provides semanage)
+sudo dnf install -y policycoreutils-python-utils
+
+# 2. Create the directory and a test page
+sudo mkdir -p /data/mywebsite
+echo "<h1>Custom path</h1>" | sudo tee /data/mywebsite/index.html > /dev/null
+
+# 3. Check the current (wrong) label
+ls -Zd /data/mywebsite
+
+# 4. Add a PERMANENT rule: this path and everything below it is web content
+sudo semanage fcontext -a -t httpd_sys_content_t "/data/mywebsite(/.*)?"
+
+# 5. APPLY the rule to the existing files
+sudo restorecon -Rv /data/mywebsite
+
+# 6. Verify
+ls -Zd /data/mywebsite
+sudo semanage fcontext -lC
+```
+
+```text
+unconfined_u:object_r:default_t:s0 /data/mywebsite
+Relabeled /data/mywebsite from unconfined_u:object_r:default_t:s0 to unconfined_u:object_r:httpd_sys_content_t:s0
+Relabeled /data/mywebsite/index.html from unconfined_u:object_r:default_t:s0 to unconfined_u:object_r:httpd_sys_content_t:s0
+unconfined_u:object_r:httpd_sys_content_t:s0 /data/mywebsite
+SELinux fcontext                type               Context
+
+/data/mywebsite(/.*)?           all files          system_u:object_r:httpd_sys_content_t:s0
+```
+
+Then point Apache at it in `httpd.conf` with a matching `DocumentRoot "/data/mywebsite"` and `<Directory "/data/mywebsite">` block (Section 5.3), run `sudo httpd -t`, and reload.
+
+| Command | What it does |
+|---|---|
+| `semanage fcontext -a -t TYPE "REGEX"` | **Records** a permanent labeling rule in the SELinux policy store. It changes **no files** yet. |
+| `restorecon -Rv PATH` | **Applies** the recorded rules to files on disk (`-R` recursive, `-v` verbose). |
+| `chcon -R -t TYPE PATH` | Changes the label **temporarily**. It is lost on a filesystem relabel. Do not use it for permanent fixes. |
+
+The regular expression `"/data/mywebsite(/.*)?"` means "the directory itself, plus anything below it".
+
+### 7.5 Understanding the `httpd_sys_content_t` context
+
+`httpd_sys_content_t` is the SELinux **type** for **read-only web content**. The full context has four fields, `user:role:type:level`:
+
+```text
+unconfined_u : object_r : httpd_sys_content_t : s0
+   user          role            type             level
+```
+
+Only the **type** matters for this lab. Other Apache-related types:
+
+| Type | Used for |
+|---|---|
+| `httpd_sys_content_t` | Read-only static content (your website) |
+| `httpd_sys_rw_content_t` | Content that Apache must **write** (uploads, caches) |
+| `httpd_sys_script_exec_t` | CGI scripts that Apache may execute |
+| `httpd_log_t` | Apache log files |
+| `httpd_config_t` | Apache configuration files |
+
+### 7.6 Why disabling SELinux is not the recommended solution
+
+- **It removes a safety net.** SELinux limits the damage of a compromised web server. With it off, a flaw in Apache or a web application can expose the whole system.
+- **It hides the real problem.** The fix for "403 because of a wrong label" is a one-line `restorecon`.
+- **It is hard to undo.** Going from `disabled` back to `enforcing` forces a complete relabel of the filesystem and a reboot.
+- **Many standards require it**, including security baselines and audits.
+
+**Diagnose without disabling.** SELinux logs every denial, even in enforcing mode:
+
+```bash
+sudo ausearch -m avc -ts recent
+```
+
+```text
+type=AVC msg=audit(<epoch>:<id>): avc:  denied  { read } for  pid=<pid> comm="httpd" name="moved.html" scontext=system_u:system_r:httpd_t:s0 tcontext=unconfined_u:object_r:user_home_t:s0 tclass=file permissive=0
+```
+
+Read it as: *"`httpd` (`httpd_t`) tried to `read` a file labeled `user_home_t` and was denied."* The fix is to correct the label.
+
+To confirm that SELinux is the cause **without switching the whole system to permissive**, you can make only the Apache domain permissive for a short test, and then remove the exception:
+
+```bash
+sudo semanage permissive -a httpd_t
+# ...repeat the failing request and check whether it now works...
+sudo semanage permissive -d httpd_t
+```
+
+If the request works in permissive mode, SELinux was the cause, so **fix the label** and then remove the exception.
+
+---
+
+## 8. Configuring firewalld
+
+### 8.1 Why opening a port in Apache is not enough
+
+Apache's `Listen 8080` only opens a socket **inside** the server. Before a packet from the network reaches that socket, the kernel's packet filter (managed by `firewalld`) decides whether to accept it. Two separate layers must both allow the traffic.
+
+```mermaid
+flowchart LR
+    C["Client connects to server:8080"] --> F{"firewalld allows 8080/tcp?"}
+    F -- "No" --> X["Rejected or dropped by the kernel firewall"]
+    F -- "Yes" --> L{"Is httpd listening on 8080?"}
+    L -- "No" --> R["Connection refused"]
+    L -- "Yes" --> P{"File permissions and SELinux allow access?"}
+    P -- "No" --> D["403 Forbidden"]
+    P -- "Yes" --> OK["200 OK"]
+```
+
+### 8.2 Check firewalld status
+
+```bash
+sudo systemctl status firewalld
+sudo firewall-cmd --state
+```
+
+```text
+running
+```
+
+If it is not running, start it **and** enable it at boot (do not leave a server without a firewall):
+
+```bash
+sudo systemctl enable --now firewalld
+```
+
+### 8.3 Understanding firewall zones
+
+A **zone** is a named set of rules that represents a **trust level**. Each network interface (or source address) belongs to exactly one zone, and rules you add apply to the zone you name (or to the **default** zone when you name none).
+
+| Zone | Trust | Behavior |
+|---|---|---|
+| `drop` | None | Silently discards all incoming traffic |
+| `block` | None | Rejects incoming traffic with a message |
+| `public` | Low | **Default on RHEL and CentOS Stream.** Only selected services are allowed (SSH, Cockpit, DHCPv6 client). |
+| `home`, `work`, `internal` | Medium | More services are allowed because the network is more trusted |
+| `trusted` | Full | Everything is allowed |
+
+### 8.4 Check the active zone
+
+```bash
+sudo firewall-cmd --get-default-zone
+sudo firewall-cmd --get-active-zones
+sudo firewall-cmd --list-all
+```
+
+```text
+public
+```
+
+```text
+public
+  interfaces: ens160
+```
+
+```text
+public (default, active)
+  target: default
+  icmp-block-inversion: no
+  interfaces: ens160
+  sources:
+  services: cockpit dhcpv6-client ssh
+  ports:
+  protocols:
+  forward: yes
+  masquerade: no
+  forward-ports:
+  source-ports:
+  icmp-blocks:
+  rich rules:
+```
+
+- The **default** zone is where new interfaces go.
+- The **active** zone is the zone(s) that currently have an interface or source assigned. **Your rule must be added to the active zone of the interface that receives the traffic.**
+
+> [!NOTE]
+> **Fedora.** Fedora Workstation uses the `FedoraWorkstation` zone, which already allows ports 1025–65535, so port 8080 may work without any rule. Fedora Server uses `FedoraServer`, which behaves like `public`. Still, add explicit rules. They make the lab work identically everywhere and document your intent.
+
+### 8.5 Allow HTTP traffic on port 80
+
+```bash
+sudo firewall-cmd --permanent --add-service=http
+```
+
+- `--add-service=http` opens the ports defined by the predefined `http` service. See what that is with `sudo firewall-cmd --info-service=http` (TCP 80).
+- `--permanent` stores the rule on disk so that it survives reboots and reloads. It does **not** change the running firewall yet.
+
+### 8.6 Allow the custom TCP port 8080
+
+```bash
+sudo firewall-cmd --permanent --add-port=8080/tcp
+```
+
+Use `--add-port` when no predefined service matches your port.
+
+### 8.7 Reload the firewall rules
+
+```bash
+sudo firewall-cmd --reload
+```
+
+`--reload` loads the permanent configuration into the running firewall **without dropping existing connections**.
+
+### 8.8 Verify the firewall configuration
+
+```bash
+sudo firewall-cmd --list-all
+sudo firewall-cmd --query-port=8080/tcp
+sudo firewall-cmd --query-service=http
+```
+
+```text
+public (default, active)
+  ...
+  services: cockpit dhcpv6-client http ssh
+  ports: 8080/tcp
+  ...
+```
+
+```text
+yes
+yes
+```
+
+### 8.9 Runtime vs. permanent rules
+
+| | Runtime | Permanent |
+|---|---|---|
+| Added with | `firewall-cmd --add-port=8080/tcp` (no `--permanent`) | `firewall-cmd --permanent --add-port=8080/tcp` |
+| Active immediately? | **Yes** | **No**. Needs `firewall-cmd --reload`. |
+| Survives `--reload` or reboot? | **No** | **Yes** |
+| Best for | Quick tests, temporary access | Real configuration |
+
+```bash
+# Runtime only: expires on the next reload or reboot (here it also expires on its own after 10 minutes)
+sudo firewall-cmd --add-port=8080/tcp --timeout=10m
+
+# Save the CURRENT runtime rules as permanent
+sudo firewall-cmd --runtime-to-permanent
+```
+
+> [!WARNING]
+> The classic mistake is to add a rule **without** `--permanent`. It works until the next reboot or `--reload`, then the site mysteriously disappears. The opposite mistake is to add `--permanent` and forget `--reload`, so nothing seems to happen.
+
+### 8.10 Remove a previously added port rule
+
+```bash
+sudo firewall-cmd --permanent --remove-port=8080/tcp
+sudo firewall-cmd --permanent --remove-service=http
+sudo firewall-cmd --reload
+sudo firewall-cmd --list-all
+```
+
+Remove only what you added. Always `--reload` and verify afterwards.
+
+### 8.11 Rules for a specific zone, and tighter rules
+
+If the interface is in a zone other than the default, name the zone explicitly:
+
+```bash
+sudo firewall-cmd --get-zone-of-interface=<interface>
+sudo firewall-cmd --zone=<zone> --permanent --add-port=8080/tcp
+sudo firewall-cmd --reload
+```
+
+Find `<interface>` with `ip -br addr` (for example `ens160`). To allow port 8080 **only from your local subnet** instead of from everywhere:
+
+```bash
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8080" protocol="tcp" accept'
+sudo firewall-cmd --reload
+```
+
+> [!IMPORTANT]
+> Do **not** stop or disable `firewalld` to "make it work". Open exactly the port you need. **ngrok does not need any inbound firewall rule**, because the ngrok agent makes an **outbound** connection and then talks to Apache over the loopback interface (Section 10).
+
+---
+
+## 9. Accessing the Website Through a Browser
+
+### 9.1 Ways to reach the website
+
+| URL | Works from | Notes |
+|---|---|---|
+| `http://localhost` | The server only | Port 80 is implied. Works only if Apache listens on 80. |
+| `http://127.0.0.1` | The server only | The IPv4 loopback address. Does not use DNS. |
+| `http://192.168.1.100` | Any machine that can reach the server | The server's **private IP**. Port 80 implied. |
+| `http://192.168.1.100:8080` | Any machine that can reach the server | Needed when Apache listens on the custom port 8080 |
+| `http://localhost:8080` | The server only | Custom port on the same machine |
+
+Because the lab uses port 8080, you must include `:8080` in every URL. A URL without a port means port 80 and gives "connection refused".
+
+> [!NOTE]
+> `localhost` can resolve to the IPv4 address `127.0.0.1` or the IPv6 address `::1`. A plain `Listen 8080` serves both. If you ever restrict Apache with `Listen 127.0.0.1:8080`, use `http://127.0.0.1:8080` instead of `localhost`.
+
+### 9.2 Find the server IP address
+
+```bash
+hostname -I
+ip -4 -br addr
+ip route get 1.1.1.1
+```
+
+```text
+192.168.1.100
+ens160           UP             192.168.1.100/24
+1.1.1.1 via 192.168.1.1 dev ens160 src 192.168.1.100 uid 1000
+```
+
+The `src` address in the last command is the IP that the server uses to reach the internet. It is normally the right one to give to clients.
+
+### 9.3 Why the client and the server must have network connectivity
+
+For the browser to reach `http://192.168.1.100:8080`, the packets must be **routable** between the two machines:
+
+- Both machines are on the same LAN or Wi-Fi network, or a router connects their networks.
+- **VMs:** a **NAT** network hides the VM from the LAN. Use **bridged** networking (or port forwarding) so other devices can reach it.
+- **Wi-Fi guest networks** often enable *client isolation*, which blocks device-to-device traffic.
+- **Cloud servers:** the provider's security group or network ACL must also allow the port.
+- A **private IP** (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`) is **not reachable from the internet**. For that you need ngrok (Section 10).
+
+### 9.4 Test from another machine
+
+From a Linux or macOS client:
+
+```bash
+curl -I http://<server-ip>:8080
+```
+
+From a Windows client (PowerShell):
+
+```powershell
+Test-NetConnection <server-ip> -Port 8080
+```
+
+`TcpTestSucceeded : True` means the network path and the firewall are open. A browser on a phone connected to the same Wi-Fi is also a valid test.
+
+> [!WARNING]
+> Testing with `curl http://<server-ip>:8080` **on the server itself** does **not** prove that the firewall is open. Traffic from a machine to its own address uses the loopback interface, which `firewalld` always trusts. Always test the firewall from a **different** machine.
+
+### 9.5 If the website does not open: troubleshoot from the inside out
+
+Work through the layers in this order. Stop at the first failure.
+
+| # | Check | Command | Healthy result |
+|---|---|---|---|
+| 1 | Is the service running? | `sudo systemctl is-active httpd` | `active` |
+| 2 | Is Apache listening on the expected port and address? | `sudo ss -tlnp 'sport = :8080'` | A line with `*:8080` and `httpd` |
+| 3 | Does it work on the server itself? | `curl -I http://localhost:8080` | `HTTP/1.1 200 OK` |
+| 4 | Is the configuration valid? | `sudo httpd -t` | `Syntax OK` |
+| 5 | Are permissions and SELinux labels right? | `namei -l /var/www/mywebsite/index.html` and `ls -Z /var/www/mywebsite` | `x` on every directory, label `httpd_sys_content_t` |
+| 6 | Is the port open in the firewall? | `sudo firewall-cmd --list-all` | `8080/tcp` listed in the active zone |
+| 7 | Can the client reach the server? | `ping <server-ip>`, then `curl -I http://<server-ip>:8080` from the client | Replies and `200 OK` |
+| 8 | What do the logs say? | `sudo tail -n 20 /var/log/httpd/error_log` | No new errors |
+
+The full table of symptoms, causes, and fixes is in [Section 12](#12-troubleshooting-guide).
+
+---
+## 10. Installing and Configuring ngrok
+
+Your website is now reachable on your **private** network. This section makes it reachable from **anywhere on the internet**, without a public IP address, router port forwarding, or a firewall change.
+
+### 10.1 A. What is ngrok?
+
+**ngrok** is a cloud networking service. A small program on your machine, the **ngrok agent**, creates a secure outbound connection (a **tunnel**) to the ngrok cloud. ngrok gives you a public HTTPS URL, and every request to that URL is carried through the tunnel to a port on your local machine.
+
+**What is a tunnel?** A tunnel is an encrypted connection that carries traffic of one network inside another. Here, HTTP requests from the internet travel **inside** a TLS connection that your server opened **outward**.
+
+**How it works:**
+
+1. You run `ngrok http 8080`. The agent opens an outbound TLS connection (HTTPS, port 443) to the ngrok cloud.
+2. ngrok assigns a public URL, for example `https://your-dev-domain.ngrok-free.dev`.
+3. A visitor opens that URL. Their request reaches the ngrok cloud.
+4. ngrok sends the request down the tunnel to the agent.
+5. The agent sends it to `localhost:8080`, where Apache answers.
+6. The response travels back the same way.
+
+```mermaid
+flowchart LR
+    U["Internet User (browser or phone)"] --> P["Public ngrok URL (https://your-dev-domain.ngrok-free.dev)"]
+    P --> C["ngrok Cloud (edge and gateway)"]
+    C ---|"outbound TLS tunnel opened by the agent"| A["ngrok Agent (runs on the Linux server)"]
+    A --> H["Local Linux HTTPD Server (localhost:8080)"]
+    H --> W["Static Website (/var/www/company-website)"]
+```
+
+**Why it is useful for developers and system administrators:**
+
+- Show a work-in-progress site to a client or colleague without deploying it.
+- Test webhooks from external services against a local machine.
+- Reach a lab server behind NAT, a corporate firewall, or a home router (CGNAT included).
+- Troubleshoot "does it work from the outside?" quickly.
+
+**Private IP access vs. public tunnel access**
+
+| | Private IP access (Sections 8 and 9) | Public tunnel access (ngrok) |
+|---|---|---|
+| URL | `http://192.168.1.100:8080` | `https://your-dev-domain.ngrok-free.dev` |
+| Who can connect | Only devices on the same network | Anyone on the internet who has the URL |
+| Needs a firewall rule on the server | **Yes** (inbound `8080/tcp`) | **No.** The tunnel is outbound. |
+| Needs router configuration | Depends | **No** |
+| Encryption | None (plain HTTP) | HTTPS between the visitor and ngrok |
+| Depends on third party | No | **Yes** (ngrok service and account) |
+
+> [!WARNING]
+> A tunnel makes your server **public**. Read [Section 10.6, Security implications](#106-f-security-implications-of-exposing-a-local-service) before you start one.
+
+### 10.2 B. Creating an ngrok account
+
+1. Open <https://ngrok.com/> in a browser.
+2. Select **Sign up** and create an account with an email address or a supported identity provider. Verify your email if asked.
+3. Log in to the **ngrok dashboard** at <https://dashboard.ngrok.com/>.
+4. Find your **authtoken** on the *Your Authtoken* page (<https://dashboard.ngrok.com/get-started/your-authtoken>).
+5. Copy it somewhere safe for the next step. **Do not paste it into chats, screenshots, tickets, or Git repositories.**
+
+**What is the authtoken used for?** It is a secret key that proves to ngrok that the agent on your machine belongs to **your** account. ngrok uses it to link the agent to your plan and limits, to assign your domain, and to show your endpoints in the dashboard. Anyone who has your token can create tunnels as you.
+
+### 10.3 C. Installing ngrok on RHEL, CentOS Stream, and Fedora
+
+> [!IMPORTANT]
+> **ngrok does not publish an official RPM package or a `dnf`/`yum` repository.** At the time of writing, the official Linux download page offers three methods: an **APT repository** (Debian/Ubuntu), a **Snap package**, and a **standalone binary** (a `.tgz` archive). The binary has **no runtime dependencies**, so it is the recommended official method for RPM-based distributions. There is no RPM to install. Check <https://ngrok.com/downloads/linux> before you start in case this has changed.
+
+**Step 1. Make sure `tar` is installed**
+
+```bash
+sudo dnf install -y tar
+```
+
+`tar` unpacks the downloaded archive. It is usually installed already, and `dnf` reports "Nothing to do" in that case.
+
+**Step 2. Download the official agent archive**
+
+```bash
+ARCH=$(uname -m); [ "$ARCH" = "aarch64" ] && NGROK_ARCH=arm64 || NGROK_ARCH=amd64
+curl -fsSL -o /tmp/ngrok.tgz "https://bin.ngrok.com/c/bNyj1mQVY4c/ngrok-v3-stable-linux-${NGROK_ARCH}.tgz"
+ls -lh /tmp/ngrok.tgz
+```
+
+- `uname -m` reports your CPU architecture. `x86_64` uses the `amd64` build and `aarch64` the `arm64` build.
+- `curl -fsSL` downloads quietly, follows redirects, and **fails** on HTTP errors instead of saving an error page. `-o` sets the output file.
+- This URL comes from ngrok's official download page (`bin.ngrok.com` is ngrok's own distribution host).
+
+**Step 3. Install the binary**
+
+```bash
+sudo tar -xzf /tmp/ngrok.tgz -C /usr/local/bin --no-same-owner ngrok
+rm -f /tmp/ngrok.tgz
+```
+
+- `-xzf` extracts a gzip-compressed archive, and `-C /usr/local/bin` extracts into that directory, which is already in the `PATH` of normal users.
+- `--no-same-owner` makes the extracted file owned by the user running `tar` (root through `sudo`) instead of whatever user ID is stored in the archive.
+- `rm` removes the downloaded archive.
+
+**Step 4. Verify the installation**
+
+```bash
+command -v ngrok
+ngrok version
+```
+
+```text
+/usr/local/bin/ngrok
+ngrok version 3.39.x
+```
+
+- `command -v` shows which file runs when you type `ngrok`.
+- `ngrok version` proves that the binary works and shows the agent version.
+
+> [!NOTE]
+> Run `ngrok` as your **normal user**, **not** with `sudo` or as root. The agent stores its configuration in the home directory of the user who runs it, and `sudo` on RHEL-family systems does not search `/usr/local/bin` by default.
+
+**Update and remove**
+
+```bash
+ngrok update                      # update the agent to the latest version
+sudo rm -f /usr/local/bin/ngrok   # remove the agent
+```
+
+**Other official methods (optional)**
+
+| Method | Command | Notes |
+|---|---|---|
+| Snap | `sudo snap install ngrok` | Requires `snapd` first. On RHEL and CentOS Stream it comes from EPEL, and on Fedora from the Fedora repositories. Check availability for your release. |
+| Docker | `docker run -it -e NGROK_AUTHTOKEN=<token> ngrok/ngrok http host.docker.internal:8080` | Useful when your tooling is container-based |
+
+### 10.4 D. Authenticating ngrok
+
+```bash
+ngrok config add-authtoken YOUR_AUTH_TOKEN
+```
+
+Replace `YOUR_AUTH_TOKEN` with the token from the dashboard. A safer variant keeps the token **out of your shell history**:
+
+```bash
+read -rsp "Paste your ngrok authtoken (input is hidden): " NGROK_TOKEN; echo
+ngrok config add-authtoken "$NGROK_TOKEN"
+unset NGROK_TOKEN
+```
+
+```text
+Authtoken saved to configuration file: /home/<user>/.config/ngrok/ngrok.yml
+```
+
+**What this command does.** It writes your token into the agent's configuration file so that every future `ngrok` command authenticates automatically.
+
+**Where ngrok stores its configuration.** On Linux, in `~/.config/ngrok/ngrok.yml` (or `$XDG_CONFIG_HOME/ngrok/ngrok.yml` if that variable is set). It is a YAML file:
+
+```yaml
+version: 3
+agent:
+  authtoken: <your token is stored here, never share it>
+```
+
+**Why authentication is required.** ngrok requires a verified account and token to run an agent. Without one, the agent exits with `ERR_NGROK_4018` (not authenticated), and visitors to HTML endpoints see `ERR_NGROK_6022`.
+
+**Why the token must never be uploaded to GitHub or shared.**
+
+- Anyone with the token can open tunnels **as you**. That includes hosting malicious or phishing content under your account, consuming your quota, and getting your account banned.
+- Bots scan public GitHub repositories continuously, and leaked tokens are abused within minutes.
+- Deleting the file in a later commit does **not** remove it from the Git history.
+
+If this lab lives in a Git repository, add this to `.gitignore` and **never commit** any ngrok configuration file:
+
+```gitignore
+ngrok.yml
+.config/ngrok/
+```
+
+If a token leaks, **reset it immediately** on the *Your Authtoken* page of the dashboard, then run `ngrok config add-authtoken` again with the new value.
+
+**Protect the file and verify the configuration:**
+
+```bash
+chmod 600 ~/.config/ngrok/ngrok.yml
+ngrok config check
+```
+
+```text
+Valid configuration file at /home/<user>/.config/ngrok/ngrok.yml
+```
+
+`chmod 600` means only your user can read the file. `ngrok config check` validates the file and prints its location. You can also inspect it safely with `ls -l ~/.config/ngrok/`. Do **not** `cat` the file in a screen share.
+
+> [!TIP]
+> For scripts and containers, the token can come from the environment variable `NGROK_AUTHTOKEN` instead of the file.
+
+### 10.5 E. Starting the ngrok tunnel
+
+Open a **second terminal** (the tunnel occupies its terminal while it runs) and run it as your normal user.
+
+**If Apache listens on port 80:**
+
+```bash
+ngrok http 80
+```
+
+**If Apache listens on port 8080** (the setup in this guide):
+
+```bash
+ngrok http 8080
+```
+
+`ngrok http 8080` means: "create a public **HTTP/HTTPS** endpoint and forward its traffic to port 8080 on this machine". The port number must be the one Apache actually listens on.
+
+**What happens after you run the command**
+
+1. The agent contacts the ngrok cloud using your authtoken.
+2. ngrok registers a public HTTPS endpoint.
+3. The terminal turns into a live status screen:
+
+```text
+ngrok                                                         (Ctrl+C to quit)
+
+Session Status                online
+Account                       <your-email> (Plan: Free)
+Version                       3.39.x
+Region                        <closest region>
+Latency                       <ms>
+Web Interface                 http://127.0.0.1:4040
+Forwarding                    https://your-dev-domain.ngrok-free.dev -> http://localhost:8080
+
+Connections                   ttl     opn     rt1     rt5     p50     p90
+                              0       0       0.00    0.00    0.00    0.00
+```
+
+The layout varies a little between agent versions.
+
+**Identify the forwarding URL.** Look at the `Forwarding` line. The address on the **left of the arrow** is your **public HTTPS URL**. The address on the right is the local service that receives the traffic. The domain ending may be `ngrok-free.dev` or `ngrok-free.app`, depending on your account.
+
+**Access the website from another network or a mobile device**
+
+1. Turn off Wi-Fi on your phone so that it uses **mobile data**. That is a different network, which proves the site is public.
+2. Open the forwarding URL in the phone's browser.
+3. On a **free** plan, ngrok first shows an **interstitial warning page** ("You are about to visit..."). Select **Visit Site**. This page is an anti-phishing measure for free accounts, and the choice is remembered for 7 days on that domain. It does not appear for `curl` or API clients.
+
+You can also test from the server itself, or from any computer:
+
+```bash
+curl -I https://your-dev-domain.ngrok-free.dev
+```
+
+**Inspect traffic.** Open <http://127.0.0.1:4040> in a browser **on the server** for the agent's local web interface. It lists every request and response that passed through the tunnel. It is useful for debugging, and it is only reachable locally.
+
+**Keep the tunnel running.** The tunnel lives as long as the ngrok process lives. Closing the terminal stops it. Options:
+
+```bash
+# Keep it alive after you disconnect SSH (tmux)
+sudo dnf install -y tmux
+tmux new -s ngrok
+ngrok http 8080
+# Detach with Ctrl+b then d. Reattach later with:
+tmux attach -t ngrok
+```
+
+For a tunnel that starts at boot and restarts after failures, ngrok can run as an operating-system service (`ngrok service install`). See the ngrok documentation for the configuration it needs.
+
+**Stop the tunnel safely**
+
+1. Return to the ngrok terminal (`tmux attach -t ngrok` if you used tmux).
+2. Press **`Ctrl+C`**. The agent closes the tunnel cleanly.
+3. Confirm it is gone: `pgrep -a ngrok` prints nothing, and the public URL now returns an *endpoint is offline* page (`ERR_NGROK_3200`).
+
+If the process was started in the background, stop it with `pkill ngrok`.
+
+**Will the public URL change?** It **may**, depending on your plan and configuration:
+
+- Current **free** accounts receive one assigned **dev domain** that stays the same across restarts. `ngrok http` uses it automatically.
+- **Older accounts and agents**, or endpoints created with random domain assignment, can receive a **new random URL every time** you start the tunnel.
+- **Paid** plans can choose custom or reserved domains with `--url`, for example `ngrok http 8080 --url https://app.example.com`.
+
+Always copy the URL from the `Forwarding` line of the **current** session, and check *Domains* in the dashboard if you want to know what your account owns.
+
+### 10.6 F. Security implications of exposing a local service
+
+> [!WARNING]
+> A tunnel bypasses your router, NAT, and perimeter firewall on purpose. **Everything reachable through the forwarded port becomes reachable from the whole internet.**
+
+| Risk | What to do |
+|---|---|
+| **Anyone with the URL can connect.** Dev-domain URLs are stable and can be discovered by scanners and crawlers. | Treat the site as **public**. Use it only for content you are happy to publish. |
+| **Wrong port exposed.** `ngrok http 8080` publishes whatever listens on 8080. | Double-check the port. Never tunnel databases, admin panels, or services with default passwords. |
+| **Sensitive files in the web root.** `.git/`, `.env`, backups, and notes become downloadable. | Keep only intended files in the DocumentRoot. Keep `Options -Indexes`. |
+| **ngrok terminates TLS** at its edge and can technically see the traffic. | Do not send passwords, tokens, or personal data through a tunnel you do not trust. |
+| **Authtoken theft** | Never commit or share it. Reset it in the dashboard if it leaks. |
+| **No authentication on the site** | For anything non-public, add authentication at the ngrok layer (OAuth, basic authentication, or IP restrictions through ngrok Traffic Policy, subject to your plan) or at Apache. |
+| **Forgotten tunnels** | Stop the tunnel when you finish, and review active endpoints in the dashboard. |
+| **Real client IPs are hidden.** Apache's `access_log` shows `127.0.0.1` or `::1`, because the local agent makes the connection. | The real address is in the `X-Forwarded-For` request header. Log it with `%{X-Forwarded-For}i` in a `LogFormat` if you need it. |
+| **Policy and compliance** | On a company network, **get permission** first. Tunnels circumvent perimeter controls and are often forbidden. |
+
+---
+
+## 11. Complete End-to-End Practical Lab
+
+**Scenario.** You are a Linux System Administrator. Starting from a fresh RHEL-family machine, you must publish a static company website through Apache on port 8080, protect it with SELinux and firewalld, verify it on the LAN, and then publish it to the internet with ngrok.
+
+**You will:**
+
+1. Install Apache HTTPD.
+2. Configure Apache to listen on port 8080.
+3. Change the DocumentRoot to `/var/www/company-website`.
+4. Host a static company website.
+5. Configure the required SELinux context.
+6. Open port 8080 in firewalld.
+7. Verify the website using the Linux machine's IP address.
+8. Install ngrok.
+9. Authenticate ngrok using an account token.
+10. Start an ngrok tunnel on port 8080.
+11. Access the website through its public HTTPS URL from a different network.
+
+> [!NOTE]
+> Run this lab on a **fresh** machine, or after undoing the changes from Sections 5 to 9 (see [Cleanup](#step-16-stop-the-tunnel-and-clean-up)). Every step lists the **objective**, the **command**, **why** it works, the **expected output**, and **what to check if it goes wrong**. Steps 1 to 10 run on the server. Steps 11 to 15 need a second device or network.
+
+### Step 0. Pre-flight checks
+
+**Objective.** Confirm the distribution, privileges, SELinux, firewall, and IP address before you change anything.
+
+```bash
+cat /etc/os-release
+sudo id
+getenforce
+sudo firewall-cmd --state
+hostname -I
+```
+
+**Why.** You must know your distribution (RHEL needs a subscription), whether SELinux and firewalld are active, and which IP address clients will use.
+
+**Expected.** `uid=0(root)` from `sudo id`, `Enforcing`, `running`, and your server IP, for example `192.168.1.100`.
+
+**If something goes wrong.**
+
+- `sudo: user is not in the sudoers file`: log in as root and add the user to the `wheel` group (`usermod -aG wheel <user>`), then log in again.
+- `firewalld` not running: `sudo systemctl enable --now firewalld`. If `firewall-cmd` is missing, install it with `sudo dnf install -y firewalld`.
+- `getenforce` prints `Permissive` or `Disabled`: the rest of the lab still works, but consider enabling enforcing mode for a realistic exercise.
+- On RHEL, register the system first: `sudo subscription-manager register`.
+
+### Step 1. Install and start Apache HTTPD
+
+**Objective.** Install the web server and make sure it starts now and at every boot.
+
+```bash
+sudo dnf install -y httpd
+sudo systemctl enable --now httpd
+sudo systemctl is-active httpd
+curl -sI http://localhost | head -n 1
+```
+
+**Why.** `enable --now` is `enable` plus `start`. The `curl` proves that Apache answers.
+
+**Expected.**
+
+```text
+active
+HTTP/1.1 403 Forbidden
+```
+
+The `403` is the default Apache Test Page, which is normal until there is an `index.html`.
+
+**If something goes wrong.** `No match for argument: httpd` means that the repositories are not available (register RHEL, or check your internet connection and `dnf repolist`). `failed` status means `sudo journalctl -xeu httpd`.
+
+### Step 2. Configure Apache to listen on port 8080
+
+**Objective.** Change the `Listen` directive from 80 to 8080 and set a global `ServerName`.
+
+```bash
+sudo cp -p /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak
+sudo sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
+echo "ServerName localhost" | sudo tee /etc/httpd/conf.d/00-servername.conf > /dev/null
+grep -n '^Listen' /etc/httpd/conf/httpd.conf
+```
+
+**Why.** The first line makes a backup with the original permissions and SELinux label. `sed` rewrites exactly the line `Listen 80`. The drop-in file sets the server name and silences the `AH00558` warning.
+
+**Expected.**
+
+```text
+<line>:Listen 8080
+```
+
+**If something goes wrong.** If `grep` still shows `Listen 80`, the line has different spacing. Open the file with `sudo vi /etc/httpd/conf/httpd.conf` and edit it by hand.
+
+### Step 3. Create the DocumentRoot and the static company website
+
+**Objective.** Create `/var/www/company-website` with an HTML page, a stylesheet, a script, and an image.
+
+```bash
+sudo mkdir -p /var/www/company-website/images
+
+sudo tee /var/www/company-website/index.html > /dev/null << 'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acme Cloud Solutions</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="images/logo.svg" alt="Acme logo" width="72" height="72">
+    <h1>Acme Cloud Solutions</h1>
+    <p>Reliable infrastructure. Simple operations.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Our services</h2>
+      <ul>
+        <li>Linux server administration</li>
+        <li>Cloud and DevOps consulting</li>
+        <li>24/7 monitoring and support</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Where am I viewing this page?</h2>
+      <button id="where" type="button">Show page address</button>
+      <p id="address"></p>
+    </section>
+  </main>
+  <footer>&copy; 2026 Acme Cloud Solutions. Hosted on Apache HTTPD.</footer>
+  <script src="script.js"></script>
+</body>
+</html>
+EOF
+
+sudo tee /var/www/company-website/style.css > /dev/null << 'EOF'
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: #1f2933;
+  background: #f4f6f8;
+  line-height: 1.6;
+}
+header {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: #ffffff;
+  background: #0b5394;
+}
+main { max-width: 640px; margin: 0 auto; padding: 1rem; }
+section {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+button {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 6px;
+  color: #ffffff;
+  background: #0b5394;
+  font-size: 1rem;
+  cursor: pointer;
+}
+footer { text-align: center; padding: 1rem; color: #667085; }
+EOF
+
+sudo tee /var/www/company-website/script.js > /dev/null << 'EOF'
+document.getElementById("where").addEventListener("click", function () {
+  document.getElementById("address").textContent =
+    "This page was loaded from: " + window.location.href;
+});
+EOF
+
+sudo tee /var/www/company-website/images/logo.svg > /dev/null << 'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Acme logo">
+  <circle cx="48" cy="48" r="44" fill="#ffffff"/>
+  <text x="48" y="64" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#0b5394">A</text>
+</svg>
+EOF
+```
+
+**Why.** These four files are the whole static website: HTML structure, CSS styling, JavaScript behavior, and an image. Using `sudo tee` writes files as root into a root-owned directory.
+
+**Expected.** No output. Check with:
+
+```bash
+ls -R /var/www/company-website
+```
+
+```text
+/var/www/company-website:
+images  index.html  script.js  style.css
+
+/var/www/company-website/images:
+logo.svg
+```
+
+**If something goes wrong.** `Permission denied` means you forgot `sudo`. If the heredoc seems to hang, the closing `EOF` must be alone at the start of its line with no spaces.
+
+### Step 4. Set ownership and permissions
+
+**Objective.** Make `apache` the owner, give directories `755` and files `644`.
+
+```bash
+sudo chown -R apache:apache /var/www/company-website
+sudo find /var/www/company-website -type d -exec chmod 755 {} \;
+sudo find /var/www/company-website -type f -exec chmod 644 {} \;
+ls -l /var/www/company-website
+```
+
+**Why.** Apache runs as `apache` and needs to read the files and traverse the directories (Section 6.5).
+
+**Expected.**
+
+```text
+drwxr-xr-x. 2 apache apache  24 Nov 28 10:00 images
+-rw-r--r--. 1 apache apache 947 Nov 28 10:00 index.html
+-rw-r--r--. 1 apache apache 186 Nov 28 10:00 script.js
+-rw-r--r--. 1 apache apache 671 Nov 28 10:00 style.css
+```
+
+**If something goes wrong.** Use `namei -l /var/www/company-website/index.html`. Every directory on the path needs an `x` for "others" or for the `apache` user.
+
+### Step 5. Point Apache at the new DocumentRoot
+
+**Objective.** Change `DocumentRoot` and its matching `<Directory>` block, then add hardening options.
+
+```bash
+sudo sed -i \
+  -e 's|^DocumentRoot "/var/www/html"|DocumentRoot "/var/www/company-website"|' \
+  -e 's|^<Directory "/var/www/html">|<Directory "/var/www/company-website">|' \
+  /etc/httpd/conf/httpd.conf
+sudo sed -i '/^<Directory "\/var\/www\/company-website">/,/^<\/Directory>/ s/^\( *\)Options Indexes FollowSymLinks/\1Options -Indexes +FollowSymLinks/' /etc/httpd/conf/httpd.conf
+grep -nE -A4 '^<Directory "/var/www/company-website">' /etc/httpd/conf/httpd.conf
+grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf
+```
+
+**Why.** The first `sed` changes the two path lines. The second `sed` runs **only inside the new `<Directory>` block** and replaces `Options Indexes FollowSymLinks` with `Options -Indexes +FollowSymLinks`, which disables directory listings.
+
+**Expected.**
+
+```text
+<line>:<Directory "/var/www/company-website">
+<line>-    Options -Indexes +FollowSymLinks
+<line>-    AllowOverride None
+<line>-    Require all granted
+<line>-</Directory>
+<line>:DocumentRoot "/var/www/company-website"
+```
+
+**If something goes wrong.** If the `Options` line still shows `Indexes`, the default file differs slightly. Edit the block by hand so that it matches the example in Section 5.3.
+
+### Step 6. Configure the SELinux context
+
+**Objective.** Make sure the website files carry the `httpd_sys_content_t` label.
+
+```bash
+ls -Zd /var/www/company-website
+sudo restorecon -Rv /var/www/company-website
+ls -Z /var/www/company-website
+```
+
+**Why.** The default policy already labels everything under `/var/www` as `httpd_sys_content_t`, and files created in place inherit it. `restorecon` is the safety net: it forces every file to match the policy, and it prints a line for each file it had to **change**.
+
+**Expected.** The directory shows `httpd_sys_content_t`. `restorecon` prints **nothing** because nothing needed fixing:
+
+```text
+unconfined_u:object_r:httpd_sys_content_t:s0 /var/www/company-website
+unconfined_u:object_r:httpd_sys_content_t:s0 images
+unconfined_u:object_r:httpd_sys_content_t:s0 index.html
+unconfined_u:object_r:httpd_sys_content_t:s0 script.js
+unconfined_u:object_r:httpd_sys_content_t:s0 style.css
+```
+
+**If something goes wrong.** If you later **move** files in from your home directory, repeat `restorecon -Rv`. If you chose a DocumentRoot **outside** `/var/www`, add a rule with `semanage fcontext` first (Section 7.4).
+
+### Step 7. Validate the configuration and restart Apache
+
+**Objective.** Check the syntax, apply the new port and document root, and confirm the listener.
+
+```bash
+sudo httpd -t
+sudo systemctl restart httpd
+sudo ss -tlnp | grep httpd
+```
+
+**Why.** `httpd -t` catches typos before they take the site down. A **restart** (not a reload) is required to change the listening port.
+
+**Expected.**
+
+```text
+Syntax OK
+LISTEN 0      511                *:8080            *:*    users:(("httpd",pid=3456,fd=4),...)
+```
+
+Port 80 must **not** be listed any more.
+
+**If something goes wrong.**
+
+- A syntax error names the file and line: fix it and run `httpd -t` again.
+- `AH00072: make_sock: could not bind to address` means that another program uses 8080. Run `sudo ss -tlnp 'sport = :8080'` to find it.
+- `sudo journalctl -xeu httpd` shows the startup error.
+
+### Step 8. Test the website locally
+
+**Objective.** Prove that Apache serves the site before you involve the firewall or ngrok.
+
+```bash
+curl -I http://localhost:8080
+curl -s http://localhost:8080 | head -n 8
+```
+
+**Why.** Testing locally separates Apache problems from network problems.
+
+**Expected.**
+
+```text
+HTTP/1.1 200 OK
+...
+Content-Type: text/html; charset=UTF-8
+```
+
+followed by the first lines of your HTML page.
+
+**If something goes wrong.**
+
+| Result | Meaning and first action |
+|---|---|
+| `403 Forbidden` | Permissions or SELinux. Run `namei -l`, `ls -Z`, and `sudo ausearch -m avc -ts recent`. |
+| `404 Not Found` | Wrong DocumentRoot or missing file. Run `grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf`. |
+| Apache Test Page | There is no `index.html` in the DocumentRoot, or `DocumentRoot` still points to `/var/www/html`. |
+| `Connection refused` | Apache is not listening on 8080. Check Step 7. |
+
+### Step 9. Open port 8080 in firewalld
+
+**Objective.** Allow inbound TCP 8080 permanently.
+
+```bash
+sudo firewall-cmd --permanent --add-port=8080/tcp
+sudo firewall-cmd --reload
+sudo firewall-cmd --list-all
+```
+
+**Why.** `--permanent` makes the rule survive reboots, and `--reload` activates it. Without the firewall rule, other machines cannot reach Apache even though it is listening.
+
+**Expected.**
+
+```text
+success
+success
+public (default, active)
+  ...
+  ports: 8080/tcp
+  ...
+```
+
+**If something goes wrong.** If `ports:` is empty, the rule went into a different zone than the one your interface uses. Compare `sudo firewall-cmd --get-active-zones` with the zone shown in `--list-all`, and add the rule with `--zone=<zone>`.
+
+### Step 10. Verify the website with the server's IP address
+
+**Objective.** Reach the site from **another device on the same network**.
+
+On the **server**, find the IP address:
+
+```bash
+hostname -I
+```
+
+On the **client** (another computer or a phone on the same Wi-Fi), open `http://<server-ip>:8080` in a browser, or run:
+
+```bash
+curl -I http://<server-ip>:8080
+```
+
+**Why.** This is the real test of the firewall and the network path. A `curl` to the server's own IP address from the server does **not** test the firewall (Section 9.4).
+
+**Expected.** The company page opens, or `HTTP/1.1 200 OK`. Click **Show page address** to see the private URL.
+
+**If something goes wrong.** Follow the inside-out checklist in Section 9.5. The most common causes are the firewall zone, a VM on NAT networking, or Wi-Fi client isolation.
+
+### Step 11. Install ngrok
+
+**Objective.** Install the official ngrok agent binary. Run these as your **normal user**, with `sudo` only where shown.
+
+```bash
+sudo dnf install -y tar
+ARCH=$(uname -m); [ "$ARCH" = "aarch64" ] && NGROK_ARCH=arm64 || NGROK_ARCH=amd64
+curl -fsSL -o /tmp/ngrok.tgz "https://bin.ngrok.com/c/bNyj1mQVY4c/ngrok-v3-stable-linux-${NGROK_ARCH}.tgz"
+sudo tar -xzf /tmp/ngrok.tgz -C /usr/local/bin --no-same-owner ngrok
+rm -f /tmp/ngrok.tgz
+ngrok version
+```
+
+**Why.** ngrok has no official RPM or `dnf` repository. The standalone binary is the official method for RPM-based distributions (Section 10.3).
+
+**Expected.**
+
+```text
+ngrok version 3.39.x
+```
+
+**If something goes wrong.** `curl: (6) Could not resolve host` means DNS or internet access is down (`getent hosts ngrok.com`). `ngrok: command not found` means `/usr/local/bin` is not in your `PATH`. Run `/usr/local/bin/ngrok version` to confirm that the file exists.
+
+### Step 12. Authenticate ngrok
+
+**Objective.** Store your account's authtoken in the agent configuration.
+
+```bash
+read -rsp "Paste your ngrok authtoken (input is hidden): " NGROK_TOKEN; echo
+ngrok config add-authtoken "$NGROK_TOKEN"
+unset NGROK_TOKEN
+ngrok config check
+```
+
+**Why.** The token links this agent to your account. Reading it with `read -s` keeps it out of the screen and out of your shell history. **Never put the real token in this document or in Git.**
+
+**Expected.**
+
+```text
+Authtoken saved to configuration file: /home/<user>/.config/ngrok/ngrok.yml
+Valid configuration file at /home/<user>/.config/ngrok/ngrok.yml
+```
+
+**If something goes wrong.** `ERR_NGROK_105` means that the token was copied incorrectly (extra spaces or a truncated string). Copy it again from the dashboard. If you ran the command with `sudo`, the token went to `/root/.config/ngrok/` and your normal user cannot see it, so run it again **without** `sudo`.
+
+### Step 13. Start the ngrok tunnel on port 8080
+
+**Objective.** Publish `localhost:8080` at a public HTTPS URL.
+
+Open a **second terminal** on the server:
+
+```bash
+ngrok http 8080
+```
+
+**Why.** The agent opens an outbound TLS tunnel and forwards the public URL to Apache. No inbound firewall rule is needed for it.
+
+**Expected.** A status screen with `Session Status   online` and a line like:
+
+```text
+Forwarding   https://your-dev-domain.ngrok-free.dev -> http://localhost:8080
+```
+
+Copy the HTTPS URL on the left.
+
+**If something goes wrong.**
+
+| Message | Meaning and fix |
+|---|---|
+| `ERR_NGROK_4018` | Not authenticated. Repeat Step 12 as the same user that runs `ngrok`. |
+| `ERR_NGROK_108` | Your account's limit of simultaneous agent sessions is reached. Stop other ngrok agents or end the session in the dashboard. |
+| `ERR_NGROK_120` | The agent is too old. Run `ngrok update`. |
+| Connection or DNS errors | Check outbound HTTPS with `curl -sI https://ngrok.com`. Try `ngrok diagnose`. |
+
+### Step 14. Access the website from a different network
+
+**Objective.** Prove that the site is reachable from the internet.
+
+1. On a phone, **turn off Wi-Fi** so it uses mobile data.
+2. Open the ngrok HTTPS URL from Step 13.
+3. On a free plan, click **Visit Site** on the ngrok warning page.
+4. Click **Show page address**. It must display the **ngrok URL**, not `192.168...`.
+
+From any other computer you can also run:
+
+```bash
+curl -I https://your-dev-domain.ngrok-free.dev
+```
+
+**Why.** The phone is on a different network and has no route to your private IP address. If the page loads, traffic is flowing through the tunnel.
+
+**Expected.** The company page, and `HTTP/2 200` from `curl`.
+
+**If something goes wrong.**
+
+| Symptom | Meaning and fix |
+|---|---|
+| `ERR_NGROK_8012` | The tunnel works, but nothing answers on the local port. Check that `ngrok http <port>` uses the port from `ss -tlnp` and that `httpd` is running. |
+| `ERR_NGROK_3200` | The endpoint is offline. The ngrok agent stopped, or you used an old URL. |
+| ngrok warning page | Expected on the free plan. Click **Visit Site**. |
+| Wrong or default page | Another virtual host is matching. See the warning in Section 5.4. |
+
+### Step 15. Review the logs
+
+**Objective.** See the tunneled requests in Apache and in ngrok.
+
+```bash
+sudo tail -n 5 /var/log/httpd/access_log
+```
+
+```text
+127.0.0.1 - - [28/Nov/2026:10:40:21 +0000] "GET / HTTP/1.1" 200 947 "-" "Mozilla/5.0 (...)"
+```
+
+Also open <http://127.0.0.1:4040> on the server to see each request in ngrok's inspector.
+
+**Why.** The source address is `127.0.0.1` (or `::1`) because the **local ngrok agent** connects to Apache. The real visitor address is in the `X-Forwarded-For` header (Section 10.6).
+
+### Step 16. Stop the tunnel and clean up
+
+**Objective.** Close the public access and, if you want, undo the lab.
+
+1. In the ngrok terminal, press **`Ctrl+C`**.
+2. Confirm: `pgrep -a ngrok` prints nothing.
+
+Optional cleanup of the lab changes:
+
+```bash
+sudo firewall-cmd --permanent --remove-port=8080/tcp
+sudo firewall-cmd --reload
+sudo cp -p /etc/httpd/conf/httpd.conf.bak /etc/httpd/conf/httpd.conf
+sudo rm -f /etc/httpd/conf.d/00-servername.conf
+sudo httpd -t
+sudo systemctl restart httpd
+```
+
+Optionally remove `/var/www/company-website` with `sudo rm -r /var/www/company-website`.
+
+### Lab completion checklist
+
+| Check | Command | Expected |
+|---|---|---|
+| Apache is running and enabled | `systemctl is-active httpd` and `systemctl is-enabled httpd` | `active` and `enabled` |
+| Apache listens on 8080 only | `sudo ss -tlnp` and `grep httpd` | `*:8080` |
+| DocumentRoot is correct | `grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf` | `/var/www/company-website` |
+| SELinux label is correct | `ls -Zd /var/www/company-website` | `httpd_sys_content_t` |
+| Firewall port is open | `sudo firewall-cmd --query-port=8080/tcp` | `yes` |
+| LAN access works | Browser on another device: `http://<server-ip>:8080` | Company page |
+| ngrok is authenticated | `ngrok config check` | `Valid configuration file` |
+| Public access works | Phone on mobile data: the ngrok URL | Company page |
+
+---
+## 12. Troubleshooting Guide
+
+### 12.1 A method that works every time
+
+Work from the **inside out**, and change **one thing at a time**:
+
+1. **Process.** Is `httpd` running? (`systemctl is-active httpd`)
+2. **Socket.** Is it listening on the right port and address? (`ss -tlnp`)
+3. **Configuration.** Does `httpd -t` say `Syntax OK`?
+4. **Local request.** Does `curl -I http://localhost:<port>` work?
+5. **Files.** Are the paths, permissions, and SELinux labels right?
+6. **Firewall.** Is the port open in the **active** zone?
+7. **Network.** Can another machine reach the server?
+8. **Tunnel.** Is ngrok online and pointing at the right port?
+
+Always read the logs first. They usually name the exact problem:
+
+```bash
+sudo tail -n 30 /var/log/httpd/error_log
+sudo journalctl -xeu httpd --no-pager -n 30
+```
+
+### 12.2 Troubleshooting table
+
+| # | Issue | Possible cause | Diagnostic command | Solution |
+|---|---|---|---|---|
+| 1 | **HTTPD service fails to start** | Syntax error in a config file, port already in use, a missing module, or an SELinux denial on a non-standard port | `sudo httpd -t`<br>`sudo systemctl status httpd`<br>`sudo journalctl -xeu httpd` | Fix the file and line that `httpd -t` reports. Free the port or change `Listen`. Run `httpd -t` until it prints `Syntax OK`, then `sudo systemctl start httpd`. |
+| 2 | **Port 80 already in use** | Another web server (`nginx`, a second Apache) or another service holds the port. Log shows `AH00072: make_sock: could not bind to address [::]:80`. | `sudo ss -tlnp 'sport = :80'` | Identify the process in the output. Stop and disable it (`sudo systemctl disable --now nginx`), or change Apache's `Listen` to another port. |
+| 3 | **Port 8080 already in use** | Another application (Tomcat, Jenkins, a development server) uses 8080 | `sudo ss -tlnp 'sport = :8080'` | Stop that service, or pick a different port in `Listen`. For a port outside the SELinux `http_port_t` list, label it: `sudo semanage port -a -t http_port_t -p tcp <port>`. |
+| 4 | **403 Forbidden** | Missing `x` permission on a directory in the path, no `Require all granted` for the directory, no index file with `Options -Indexes`, or a wrong SELinux label | `namei -l /var/www/company-website/index.html`<br>`ls -lZ /var/www/company-website`<br>`sudo tail -n 20 /var/log/httpd/error_log` | Fix permissions (`find ... chmod 755/644`). Add a `<Directory>` block with `Require all granted`. Create `index.html`. Run `sudo restorecon -Rv <path>`. |
+| 5 | **404 Not Found** | The file does not exist at that path, the name or its case is different (Linux is case-sensitive), or `DocumentRoot` points to the wrong folder | `ls -l /var/www/company-website`<br>`grep -n '^DocumentRoot' /etc/httpd/conf/httpd.conf`<br>`sudo tail -n 5 /var/log/httpd/error_log` | Correct the URL, file name, or DocumentRoot. Reload Apache after config changes. |
+| 6 | **Website shows the Apache Test Page** | The DocumentRoot has no `index.html`, `DocumentRoot` still points to `/var/www/html`, or the request matched a different virtual host | `ls -l <DocumentRoot>`<br>`sudo httpd -S`<br>`curl -I http://localhost:8080` | Add `index.html`, fix `DocumentRoot`, or fix the virtual host. Leave `welcome.conf` alone, since the test page is only shown when there is no index file. |
+| 7 | **Works locally but not from another machine** | Firewall blocks the port, Apache listens only on `127.0.0.1`, VM uses NAT, Wi-Fi client isolation, or a cloud security group blocks the port | `sudo ss -tlnp 'sport = :8080'`<br>`sudo firewall-cmd --list-all`<br>From the client: `curl -v http://<server-ip>:8080` | Make sure `Listen` is not restricted to `127.0.0.1`. Open the port in the active zone. Use bridged networking or open the cloud security group. |
+| 8 | **Firewall blocks incoming traffic** | Port or service missing, rule added to the wrong zone, rule added **without** `--permanent`, or `--permanent` added **without** `--reload` | `sudo firewall-cmd --get-active-zones`<br>`sudo firewall-cmd --list-all`<br>`sudo firewall-cmd --query-port=8080/tcp` | `sudo firewall-cmd --permanent --add-port=8080/tcp` and `sudo firewall-cmd --reload`. Use `--zone=<zone>` if the interface is in another zone. |
+| 9 | **SELinux denies Apache access** | Wrong file label (moved files, custom path), or a non-standard port | `getenforce`<br>`ls -Zd <path>`<br>`sudo ausearch -m avc -ts recent` | `sudo restorecon -Rv <path>`. For a custom path: `sudo semanage fcontext -a -t httpd_sys_content_t "<path>(/.*)?"` and then `restorecon`. For a port: `semanage port`. **Do not disable SELinux.** |
+| 10 | **Incorrect DocumentRoot** | Typo in the path, the `<Directory>` block does not match, a second `DocumentRoot` in `conf.d/` overrides it, or the directory is missing | `sudo httpd -t`<br>`sudo grep -rn DocumentRoot /etc/httpd/`<br>`ls -ld <DocumentRoot>` | Make `DocumentRoot` and `<Directory>` use the same, existing path. Remove duplicate settings. Run `httpd -t` and reload. |
+| 11 | **Incorrect file permissions** | Files owned by another user with mode `600`, a directory without `x`, or a home directory (`700`) in the path | `namei -l /var/www/company-website/index.html`<br>`ls -l /var/www/company-website` | `sudo chown -R apache:apache <dir>`, directories `755`, files `644`. Never serve content from `/home`. |
+| 12 | **ngrok authentication failure** | The token is missing or mistyped (`ERR_NGROK_105`), not authenticated (`ERR_NGROK_4018`), or you ran `ngrok` as a different user or with `sudo` so it reads another config file | `ngrok config check`<br>`ls -l ~/.config/ngrok/` | Copy the token again from the dashboard. Run `ngrok config add-authtoken ...` as the **same user** that runs `ngrok`, without `sudo`. |
+| 13 | **ngrok tunnel fails to connect** | No internet or DNS, outbound HTTPS blocked by a proxy or firewall, an outdated agent (`ERR_NGROK_120`), or the account's session limit reached (`ERR_NGROK_108`) | `getent hosts ngrok.com`<br>`curl -sI https://ngrok.com`<br>`ngrok diagnose`<br>`ngrok version` | Restore connectivity. Update with `ngrok update`. Stop other agents or end old sessions in the dashboard. |
+| 14 | **Public ngrok URL does not load the website** | `ERR_NGROK_8012` (nothing on the local port, wrong port in `ngrok http`), `ERR_NGROK_3200` (agent stopped), the free-plan warning page, or another virtual host answering | `sudo ss -tlnp 'sport = :8080'`<br>`curl -I http://localhost:8080`<br>Open <http://127.0.0.1:4040> | Use the port Apache really listens on. Keep the ngrok process running and copy the **current** URL. Click **Visit Site** on the warning page. Make your virtual host the first one, or add a matching `ServerAlias`. |
+
+### 12.3 Reading common Apache log messages
+
+| Message in `error_log` | Meaning |
+|---|---|
+| `AH00558: Could not reliably determine the server's fully qualified domain name` | `ServerName` is not set. Harmless, but fix it (Section 5.1). |
+| `AH00072: make_sock: could not bind to address` | The port is already in use, or SELinux blocks the port |
+| `AH01630: client denied by server configuration` | No matching `Require all granted`. Check the `<Directory>` block. |
+| `AH00035: access to / denied ... because search permissions are missing on a component of the path` | A directory in the path lacks the `x` permission |
+| `(13)Permission denied` followed by a file path | Linux permissions **or** an SELinux label. Check `namei -l` and `ausearch`. |
+| `AH00112: Warning: DocumentRoot [...] does not exist` | The `DocumentRoot` directory is missing or misspelled |
+
+---
+
+## 13. Important Linux Commands Cheat Sheet
+
+### Package management
+
+| Task | Command |
+|---|---|
+| Update all packages | `sudo dnf update -y` |
+| Install Apache | `sudo dnf install -y httpd` |
+| Show the installed package | `rpm -q httpd` |
+| List files installed by a package | `rpm -ql httpd` |
+| Find which package provides a file | `dnf provides /usr/sbin/semanage` |
+| Remove a package | `sudo dnf remove -y httpd` |
+| Check the distribution | `cat /etc/os-release` |
+
+### Service management
+
+| Task | Command |
+|---|---|
+| Start / stop / restart | `sudo systemctl start httpd`, `sudo systemctl stop httpd`, `sudo systemctl restart httpd` |
+| Reload configuration without downtime | `sudo systemctl reload httpd` |
+| Enable at boot / disable | `sudo systemctl enable httpd`, `sudo systemctl disable httpd` |
+| Start and enable together | `sudo systemctl enable --now httpd` |
+| Show status | `sudo systemctl status httpd` |
+| Is it running? Is it enabled? | `systemctl is-active httpd`, `systemctl is-enabled httpd` |
+| Service logs | `sudo journalctl -u httpd -n 50 --no-pager` |
+
+### HTTPD configuration
+
+| Task | Command |
+|---|---|
+| Check the version | `sudo httpd -v` |
+| **Validate configuration** | `sudo httpd -t` |
+| Show parsed virtual hosts | `sudo httpd -S` |
+| Show loaded modules | `sudo httpd -M` |
+| Show every file that is included | `sudo httpd -t -D DUMP_INCLUDES` |
+| Back up the main config | `sudo cp -p /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak` |
+| Find a directive | `sudo grep -rn DocumentRoot /etc/httpd/` |
+
+### Network troubleshooting
+
+| Task | Command |
+|---|---|
+| Show IP addresses | `ip addr`, `hostname -I`, `ip -4 -br addr` |
+| Which IP is used for the internet? | `ip route get 1.1.1.1` |
+| Listening TCP ports and processes | `sudo ss -tlnp` |
+| Who uses port 8080? | `sudo ss -tlnp 'sport = :8080'` |
+| HTTP headers only | `curl -I http://localhost:8080` |
+| Verbose request | `curl -v http://<server-ip>:8080` |
+| Request with another `Host:` header | `curl -H "Host: www.example.com" http://localhost:8080` |
+| Resolve a name | `getent hosts ngrok.com` |
+| Test connectivity | `ping -c 3 <server-ip>` |
+
+### Firewall management
+
+| Task | Command |
+|---|---|
+| State of firewalld | `sudo firewall-cmd --state` |
+| Default and active zones | `sudo firewall-cmd --get-default-zone`, `sudo firewall-cmd --get-active-zones` |
+| Show everything in the zone | `sudo firewall-cmd --list-all` |
+| Allow HTTP (port 80) permanently | `sudo firewall-cmd --permanent --add-service=http` |
+| Allow port 8080 permanently | `sudo firewall-cmd --permanent --add-port=8080/tcp` |
+| Apply permanent rules | `sudo firewall-cmd --reload` |
+| Check a rule | `sudo firewall-cmd --query-port=8080/tcp` |
+| Remove a rule | `sudo firewall-cmd --permanent --remove-port=8080/tcp` |
+| Save runtime rules as permanent | `sudo firewall-cmd --runtime-to-permanent` |
+| Start and enable | `sudo systemctl enable --now firewalld` |
+
+### SELinux management
+
+| Task | Command |
+|---|---|
+| Current mode | `getenforce` |
+| Detailed status | `sestatus` |
+| Show file labels | `ls -Z <path>`, `ls -Zd <directory>` |
+| Show process labels | `ps -eZ` |
+| Add a permanent label rule | `sudo semanage fcontext -a -t httpd_sys_content_t "<path>(/.*)?"` |
+| Apply labels | `sudo restorecon -Rv <path>` |
+| List local rules | `sudo semanage fcontext -lC` |
+| Label a custom port | `sudo semanage port -a -t http_port_t -p tcp <port>` |
+| Show recent denials | `sudo ausearch -m avc -ts recent` |
+| Install the tools | `sudo dnf install -y policycoreutils-python-utils` |
+
+### File permissions
+
+| Task | Command |
+|---|---|
+| Change owner and group | `sudo chown -R apache:apache /var/www/<site>` |
+| Directories to 755 | `sudo find /var/www/<site> -type d -exec chmod 755 {} \;` |
+| Files to 644 | `sudo find /var/www/<site> -type f -exec chmod 644 {} \;` |
+| Long listing | `ls -l <path>` |
+| Check permissions along a path | `namei -l <path>` |
+
+### Log monitoring
+
+| Task | Command |
+|---|---|
+| Follow both Apache logs | `sudo tail -f /var/log/httpd/access_log /var/log/httpd/error_log` |
+| Last 20 errors | `sudo tail -n 20 /var/log/httpd/error_log` |
+| Count 404 responses | `sudo grep -c ' 404 ' /var/log/httpd/access_log` |
+| Systemd journal for Apache | `sudo journalctl -u httpd -f` |
+| SELinux denials | `sudo ausearch -m avc -ts recent` |
+
+### ngrok management
+
+| Task | Command |
+|---|---|
+| Check the version | `ngrok version` |
+| Save the authtoken | `ngrok config add-authtoken <token>` |
+| Validate configuration and show its location | `ngrok config check` |
+| Tunnel to port 80 | `ngrok http 80` |
+| Tunnel to port 8080 | `ngrok http 8080` |
+| Local inspection interface | `http://127.0.0.1:4040` |
+| Diagnose connection problems | `ngrok diagnose` |
+| Update the agent | `ngrok update` |
+| Stop the tunnel | `Ctrl+C`, or `pkill ngrok` |
+
+---
+
+## 14. Interview Questions and Answers
+
+Short, spoken-style answers. Practice saying them aloud.
+
+**1. What is HTTPD?**
+HTTPD is the Apache HTTP Server daemon on RHEL-family Linux. It listens on a port, receives HTTP requests, and returns web content such as HTML, CSS, images, or application output. The package, binary, and service are all called `httpd`.
+
+**2. What is the difference between Apache and Nginx?**
+Apache uses multi-processing modules, loads modules dynamically, and supports per-directory `.htaccess` overrides, so it is very flexible. Nginx has an event-driven architecture that handles many concurrent connections with low memory, so it is often used as a reverse proxy or load balancer. Both serve static sites well.
+
+**3. What is DocumentRoot?**
+It is the directory on disk that maps to the URL `/`. The default is `/var/www/html`. A request for `/about.html` makes Apache look for `about.html` inside the DocumentRoot.
+
+**4. What is the purpose of `httpd.conf`?**
+It is the main Apache configuration file at `/etc/httpd/conf/httpd.conf`. It holds global settings such as `Listen`, `ServerName`, `DocumentRoot`, the user and group, and the directives that include the files in `conf.d/` and `conf.modules.d/`.
+
+**5. What is a VirtualHost?**
+It lets one Apache server host several websites. Apache picks the right site by IP address, port, and the `Host` header, and each VirtualHost can have its own `DocumentRoot` and logs.
+
+**6. What is the `Listen` directive?**
+It tells Apache which IP address and port to bind to. For example, `Listen 8080` makes Apache accept connections on port 8080. Without a `Listen` directive, Apache does not serve anything.
+
+**7. How do you change Apache's default port?**
+I back up `httpd.conf` and change `Listen 80` to `Listen 8080`. Then I run `httpd -t` to validate the syntax and restart the service. I confirm the port with `ss -tlnp`, open it in firewalld, and check SELinux allows the port.
+
+**8. How do you troubleshoot an HTTPD service failure?**
+I run `systemctl status httpd` and `journalctl -xeu httpd`, then check `/var/log/httpd/error_log`. I run `httpd -t` to find syntax errors, and `ss -tlnp` for port conflicts. If those are clean, I check SELinux with `ausearch`, and make sure that the DocumentRoot exists.
+
+**9. What is the difference between `access_log` and `error_log`?**
+`access_log` records every request: client IP, time, URL, status code, and size. `error_log` records startup messages, warnings, and errors such as permission problems and denied access. I read `access_log` for traffic and `error_log` for faults.
+
+**10. Why is SELinux important for Apache?**
+SELinux confines the `httpd` process to a specific domain, `httpd_t`, so it can only read files labeled for web content. If Apache or a web application is compromised, the damage is limited. It is a second layer of access control on top of file permissions.
+
+**11. What is firewalld?**
+It is the default firewall management service on RHEL-family systems. It organizes rules into zones with different trust levels and manages the kernel's packet filter through the `firewall-cmd` tool, with services and ports that I can open or close.
+
+**12. What is the difference between runtime and permanent firewall rules?**
+Runtime rules apply immediately but disappear on reload or reboot. Permanent rules, added with `--permanent`, are saved on disk but only become active after `firewall-cmd --reload`. In practice I add permanent rules and reload.
+
+**13. How do you expose a website on a private server to the internet?**
+The traditional way is a public IP address, port forwarding on the router, DNS, and firewall rules. For a lab or a demo I use a tunnel service such as ngrok. The agent makes an outbound connection and gives me a public HTTPS URL, with no inbound firewall change.
+
+**14. What is ngrok?**
+ngrok is a tunneling service. A small agent on my machine connects outward to the ngrok cloud, and ngrok forwards traffic from a public URL through that tunnel to a local port. It is useful for demos, webhooks, and testing from outside the network.
+
+**15. What is a tunnel?**
+A tunnel is an encrypted connection that carries one network's traffic inside another connection. In this lab, internet HTTP requests travel inside a TLS connection that my server opened toward ngrok.
+
+**16. What happens when you execute `ngrok http 8080`?**
+The agent reads my authtoken and opens an outbound TLS connection to ngrok. ngrok creates a public HTTPS endpoint, and the agent forwards every request it receives to `localhost:8080`, where Apache answers. The terminal shows the public URL on the `Forwarding` line, and a local inspector runs on port 4040.
+
+**17. What does `httpd -t` do?**
+It checks the configuration syntax without touching the running service. I always run it before reloading or restarting, and I only continue when it prints `Syntax OK`.
+
+**18. What is the difference between reload and restart?**
+Reload re-reads the configuration gracefully with no downtime. Restart stops and starts the service, which drops connections for a moment. I use reload for most changes and restart when I change the listening port or modules.
+
+**19. Why may a custom DocumentRoot need extra SELinux configuration?**
+Files take their SELinux label from their location. Under `/var/www` the policy already labels them `httpd_sys_content_t`, but files moved in from a home directory keep the wrong label, and a path outside `/var/www` has no web label. I fix it with `semanage fcontext` for a permanent rule and `restorecon` to apply it.
+
+**20. What is the difference between `semanage fcontext` and `restorecon`?**
+`semanage fcontext` records a permanent labeling rule in the policy but does not change any file. `restorecon` applies the rules to the files on disk. I need both for a custom path.
+
+**21. Why not just disable SELinux when you get a 403?**
+Disabling removes an important security layer and hides the real problem. The fix is usually a label correction with `restorecon`. SELinux logs show exactly what was denied, so I diagnose with `ausearch` instead of switching it off.
+
+**22. A site works on the server but not from another machine. What do you check?**
+First that Apache listens on all interfaces with `ss -tlnp`, not only on `127.0.0.1`. Then the firewalld rule in the active zone, then the network path: VM networking mode, a cloud security group, or Wi-Fi isolation. I test from the other machine with `curl` or `Test-NetConnection`.
+
+**23. What does the `Require all granted` directive do?**
+It is the Apache 2.4 authorization rule that allows all clients to access a directory. Without a granting rule, Apache's default deny applies and the client gets `403 Forbidden`.
+
+**24. What are the correct permissions for web content?**
+Directories need `755` so that Apache can enter them, and files `644` so that it can read them. Apache needs execute permission on every directory in the path. Content should not be writable by the web server user unless the application needs it.
+
+**25. What are the security risks of using ngrok?**
+It makes a local service public, so anyone with the URL can reach it. The ngrok edge can see unencrypted traffic after it terminates TLS, and a leaked authtoken lets others create tunnels as me. I expose only the intended port, keep secrets out of the web root, protect the token, stop tunnels when I finish, and ask for permission on a corporate network.
+
+**26. How do you find which process uses a port?**
+I run `sudo ss -tlnp 'sport = :8080'`. It shows the listening socket and the process name and PID that own it.
+
+---
+
+## 15. How to Explain This Lab in an Interview
+
+### 15.1 The two-minute version
+
+> "In my lab I set up an Apache web server on a RHEL-based Linux machine, hosted a static website on it, and then made it reachable from the internet using ngrok.
+>
+> I started by installing `httpd` with `dnf`, enabling it at boot, and checking with `systemctl` and `ss` that it was listening. Then I studied the layout: the main configuration in `/etc/httpd/conf/httpd.conf`, extra files in `conf.d`, the web root in `/var/www/html`, and the logs in `/var/log/httpd`.
+>
+> Next, I customized the server. I changed the `Listen` directive from 80 to 8080, and moved the DocumentRoot to `/var/www/company-website`, updating the matching `Directory` block so Apache had permission to read it. I validated every change with `httpd -t` before restarting the service.
+>
+> Then I created a static website with HTML, CSS, JavaScript, and an image, and set ownership to the `apache` user, with 755 on directories and 644 on files.
+>
+> After that, I dealt with the two security layers that a real administrator can't skip. For SELinux, I checked that the files had the `httpd_sys_content_t` label, and I used `restorecon`, and `semanage fcontext` for paths outside `/var/www`, instead of disabling SELinux. For the firewall, I opened port 8080 permanently in `firewalld` and reloaded it. I tested from another device on my network using the server's IP address.
+>
+> Finally, to make the site public, I installed ngrok. ngrok doesn't ship an RPM, so I used the official binary, added my authtoken, and ran `ngrok http 8080`. ngrok gave me a public HTTPS URL, and I opened it from my phone on mobile data to confirm that it worked from a different network. I was careful not to commit the authtoken, and I stopped the tunnel afterwards, because exposing a local service publicly has security risks.
+>
+> I also practiced troubleshooting: 403 errors from permissions and SELinux labels, ports already in use, blocked firewalls, and ngrok errors, using the logs and commands such as `ss`, `namei`, `ausearch`, and `firewall-cmd --list-all`."
+
+### 15.2 The 30-second version
+
+> "I deployed a static website on Apache HTTPD on RHEL. I changed the port and the document root, fixed the SELinux labels and firewalld rules instead of disabling them, tested it over the LAN, and then used ngrok to publish it on a public HTTPS URL, which I verified from a mobile network. I also documented the troubleshooting steps for the common failures."
+
+### 15.3 Follow-up questions to expect
+
+| Question | Where to look in this guide |
+|---|---|
+| "Walk me through what happens when someone opens the ngrok URL." | [Section 10.1](#101-a-what-is-ngrok) |
+| "You get a 403. What do you check?" | [Section 12](#12-troubleshooting-guide), rows 4, 9, and 11 |
+| "Why didn't you disable SELinux?" | [Section 7.6](#76-why-disabling-selinux-is-not-the-recommended-solution) |
+| "What is the difference between a runtime and a permanent firewall rule?" | [Section 8.9](#89-runtime-vs-permanent-rules) |
+| "What would you do differently in production?" | HTTPS with a real certificate (`mod_ssl`), a real DNS name, root-owned content, log rotation, and no ngrok. Use a reverse proxy or a load balancer instead. |
+
+> [!TIP]
+> Say what **you** did and **why**. Interviewers care more about your reasoning ("I used `restorecon` because the file had the wrong label") than about memorized commands.
+
+---
+
+## References
+
+**Apache HTTP Server**
+
+- Apache HTTP Server 2.4 documentation: <https://httpd.apache.org/docs/2.4/>
+- Core directives (`Listen`, `DocumentRoot`, `Directory`, `Options`, `AllowOverride`): <https://httpd.apache.org/docs/2.4/mod/core.html>
+- Virtual hosts: <https://httpd.apache.org/docs/2.4/vhosts/>
+
+**Red Hat and Fedora**
+
+- Red Hat Enterprise Linux documentation (web servers, SELinux, firewalls): <https://docs.redhat.com/>
+- Fedora documentation: <https://docs.fedoraproject.org/>
+- CentOS Stream: <https://www.centos.org/centos-stream/>
+
+**firewalld**
+
+- firewalld documentation: <https://firewalld.org/documentation/>
+
+**ngrok**
+
+- Getting started: <https://ngrok.com/docs/getting-started/>
+- Download and install: <https://ngrok.com/downloads/linux> and <https://download.ngrok.com>
+- Agent configuration file: <https://ngrok.com/docs/agent/config>
+- Free plan limits (dev domain, interstitial page): <https://ngrok.com/docs/pricing-limits/free-plan-limits>
+- Error code reference: <https://ngrok.com/docs/errors>
+
+> [!NOTE]
+> Tools evolve. ngrok's installation methods, plan limits, and domain behavior change from time to time, so check the official ngrok documentation before relying on the details in Section 10. Test all commands on a lab machine before you use them in production.
