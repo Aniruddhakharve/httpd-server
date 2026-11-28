@@ -1,95 +1,149 @@
-# Apache HTTPD Static Website Hosting & Ngrok Tunneling Lab
+<div align="center">
 
-A hands-on Linux System Administration project demonstrating how to install, configure, and manage an Apache HTTPD web server on RHEL, CentOS Stream, and Fedora. This project covers static website hosting, custom Apache configurations, SELinux, firewalld, network troubleshooting, and exposing a locally hosted website to the public internet using ngrok.
+# Apache HTTPD
+### Static Website Hosting & Public Access Using Ngrok
 
-## Project Overview
+**A Hands-on Linux System Administration Project**
 
-In this lab, I configured an Apache HTTPD web server on a Linux machine and hosted a modern, responsive static website.
+<p>
+  <img src="https://img.shields.io/badge/Linux-RHEL%20%7C%20CentOS%20%7C%20Fedora-black?logo=linux&logoColor=white" />
+  <img src="https://img.shields.io/badge/Web%20Server-Apache%20HTTPD-red?logo=apache" />
+  <img src="https://img.shields.io/badge/Website-HTML5%20%7C%20CSS3%20%7C%20JavaScript-orange" />
+  <img src="https://img.shields.io/badge/Security-SELinux%20%7C%20firewalld-blue" />
+  <img src="https://img.shields.io/badge/Tunneling-ngrok-purple" />
+  <img src="https://img.shields.io/badge/Project-Linux%20Administration-success" />
+</p>
 
-The project demonstrates a real-world Linux System Administrator workflow, starting from web server installation and configuration to firewall management and public internet access through ngrok tunneling.
+<p>
+  <b>Install. Configure. Secure. Host. Expose.</b>
+</p>
 
-## Technologies & Tools
+</div>
+
+---
+
+## Overview
+
+This project demonstrates the end-to-end deployment and configuration of an **Apache HTTPD web server** on RHEL-based Linux distributions, including RHEL, CentOS Stream, and Fedora.
+
+The objective is to understand how a Linux server hosts static website content, handles incoming HTTP requests, manages network access, and exposes locally hosted services to the public internet using **ngrok tunneling**.
+
+Rather than simply installing a web server, this project focuses on practical Linux System Administration tasks, including Apache configuration management, custom ports, DocumentRoot configuration, SELinux security contexts, firewall rules, service management, and troubleshooting.
+
+### What I Built
+
+- Installed and configured Apache HTTPD.
+- Hosted a modern, responsive static website.
+- Configured custom HTTP listening ports and DocumentRoot.
+- Explored Apache configuration files and Virtual Hosts.
+- Managed file ownership and permissions.
+- Configured SELinux for website content.
+- Managed incoming HTTP traffic using firewalld.
+- Installed and authenticated ngrok.
+- Created a public HTTPS tunnel to access the locally hosted website from anywhere.
+
+---
+
+## Architecture
+
+### 1. Local Network Access
+
+The following diagram illustrates how a client accesses the static website hosted on the Linux server over a local network.
+
+```mermaid
+flowchart TD
+    A["Client Browser"] -->|"HTTP Request :80"| B["Linux Server"]
+    B --> C{"firewalld"}
+    C -->|"Allow HTTP Traffic"| D["Apache HTTPD"]
+    D --> E["SELinux Access Control"]
+    E --> F["DocumentRoot"]
+    F --> G["Static Website"]
+    G -->|"HTML / CSS / JavaScript"| A
+
+    style A fill:#dbeafe,stroke:#2563eb,color:#111827
+    style B fill:#e0e7ff,stroke:#6366f1,color:#111827
+    style D fill:#fee2e2,stroke:#dc2626,color:#111827
+    style F fill:#dcfce7,stroke:#16a34a,color:#111827
+    style G fill:#dcfce7,stroke:#16a34a,color:#111827
+```
+
+### 2. Public Internet Access Using Ngrok
+
+Ngrok establishes an outbound tunnel from the Linux server to the ngrok infrastructure. External users can access the website using the generated public HTTPS URL without directly exposing the server's private IP address.
+
+```mermaid
+flowchart TD
+    A["Remote User / Browser"] -->|"HTTPS Request"| B["Public Ngrok URL"]
+    B --> C["Ngrok Cloud Infrastructure"]
+    C -->|"Existing Secure Tunnel"| D["Ngrok Agent"]
+    D -->|"Forward to localhost:80"| E["Apache HTTPD"]
+    E --> F["DocumentRoot"]
+    F --> G["Static Website"]
+    G -->|"HTTP Response"| E
+    E -->|"Tunnel Response"| D
+    D --> C
+    C --> B
+    B --> A
+
+    style A fill:#dbeafe,stroke:#2563eb,color:#111827
+    style B fill:#ede9fe,stroke:#7c3aed,color:#111827
+    style C fill:#ede9fe,stroke:#7c3aed,color:#111827
+    style D fill:#fef3c7,stroke:#d97706,color:#111827
+    style E fill:#fee2e2,stroke:#dc2626,color:#111827
+    style G fill:#dcfce7,stroke:#16a34a,color:#111827
+```
+
+### 3. End-to-End Implementation Workflow
+
+This diagram represents the complete sequence followed during the lab.
+
+```mermaid
+flowchart TD
+    A(["Start"]) --> B["Prepare Linux Environment"]
+    B --> C["Install Apache HTTPD"]
+    C --> D["Start and Enable HTTPD"]
+    D --> E["Explore httpd.conf"]
+    E --> F["Configure Port and DocumentRoot"]
+    F --> G["Deploy Static Website"]
+    G --> H["Configure File Permissions"]
+    H --> I["Configure SELinux"]
+    I --> J["Configure firewalld"]
+    J --> K["Validate Apache Configuration"]
+    K --> L["Test Website Locally"]
+    L --> M["Install ngrok"]
+    M --> N["Authenticate ngrok"]
+    N --> O["Start ngrok Tunnel"]
+    O --> P["Access Website Using Public HTTPS URL"]
+    P --> Q(["Lab Completed"])
+
+    style A fill:#dcfce7,stroke:#16a34a,color:#111827
+    style Q fill:#dcfce7,stroke:#16a34a,color:#111827
+    style G fill:#dbeafe,stroke:#2563eb,color:#111827
+    style I fill:#fef3c7,stroke:#d97706,color:#111827
+    style J fill:#fef3c7,stroke:#d97706,color:#111827
+    style O fill:#ede9fe,stroke:#7c3aed,color:#111827
+    style P fill:#dcfce7,stroke:#16a34a,color:#111827
+```
+
+---
+
+## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| RHEL / CentOS / Fedora | Linux server environment |
+| RHEL / CentOS Stream / Fedora | Linux server environment |
 | Apache HTTPD | Web server |
 | HTML5 | Website structure |
 | CSS3 | Website styling and responsive design |
 | JavaScript | Website interactivity |
-| firewalld | Linux firewall management |
-| SELinux | Mandatory access control and security |
-| ngrok | Public internet access through tunneling |
-| systemd | HTTPD service management |
+| DNF | Package management |
+| systemd | Service management |
+| SELinux | Mandatory access control |
+| firewalld | Firewall management |
+| Ngrok | Public internet tunneling |
+| curl | HTTP request testing |
 
-## Project Architecture
-
-The following architecture represents how users access the hosted website through the local network and ngrok tunnel.
-
-```text
-                 Local Network Access
-                          |
-                          v
-                  +---------------+
-                  |  Web Browser  |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | Linux Server  |
-                  |               |
-                  |   firewalld   |
-                  |   SELinux      |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | Apache HTTPD  |
-                  |   Port 80     |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | DocumentRoot  |
-                  | /var/www/html |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | Static Website|
-                  | HTML CSS JS   |
-                  +---------------+
-
-
-                  Public Internet Access
-
-                  +---------------+
-                  | Remote Browser|
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | Public HTTPS  |
-                  |   ngrok URL   |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  |  ngrok Cloud  |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  |  ngrok Agent  |
-                  |  Linux Server |
-                  +---------------+
-                          |
-                          v
-                  +---------------+
-                  | Apache HTTPD  |
-                  |   Port 80     |
-                  +---------------+
-```
+---
 
 ## Repository Structure
 
@@ -113,33 +167,17 @@ httpd-server/
     ├── apache-configuration.png
     ├── firewall-configuration.png
     ├── local-website-access.png
+    ├── ngrok-tunnel.png
     └── ngrok-public-access.png
 ```
 
-## Key Learning Objectives
+---
 
-Through this project, I practiced the following Linux System Administration concepts:
-
-- Installing and managing Apache HTTPD using DNF.
-- Managing Linux services using systemctl.
-- Understanding Apache configuration files and directories.
-- Modifying the default HTTP listening port.
-- Configuring a custom DocumentRoot.
-- Understanding Apache Virtual Hosts.
-- Hosting a static website using HTML, CSS, and JavaScript.
-- Managing website ownership and file permissions.
-- Configuring SELinux contexts for custom website directories.
-- Managing HTTP traffic using firewalld.
-- Troubleshooting HTTPD service and website accessibility issues.
-- Understanding Linux networking and TCP ports.
-- Installing and authenticating ngrok.
-- Exposing a locally hosted website through a public HTTPS URL.
-
-## Practical Implementation
+## Implementation
 
 ### 1. Apache HTTPD Installation
 
-Installed Apache HTTPD and configured it to start automatically during system boot.
+Installed Apache HTTPD using DNF and configured the service to start automatically during system boot.
 
 ```bash
 sudo dnf install httpd -y
@@ -150,48 +188,109 @@ sudo systemctl enable httpd
 sudo systemctl status httpd
 ```
 
-### 2. Apache Configuration
+Verified the installed Apache version:
 
-Worked with the primary Apache configuration file:
+```bash
+httpd -v
+```
+
+### 2. Apache Configuration Management
+
+Explored Apache's main configuration file:
 
 ```text
 /etc/httpd/conf/httpd.conf
 ```
 
-Explored important directives:
+Worked with important Apache directives:
 
-- Listen
-- ServerName
-- DocumentRoot
-- Directory
-- DirectoryIndex
-- ServerAdmin
+| Directive | Purpose |
+|---|---|
+| Listen | Defines the IP address and port Apache listens on |
+| ServerName | Defines the server's hostname |
+| DocumentRoot | Defines the directory containing website files |
+| Directory | Controls access and behavior for a filesystem directory |
+| DirectoryIndex | Defines the default index file |
+| ServerAdmin | Defines the server administrator contact |
+| IncludeOptional | Loads additional configuration files |
 
-Also explored additional configuration files inside:
+Also explored additional configuration files:
 
 ```text
 /etc/httpd/conf.d/
 ```
 
-### 3. Static Website Hosting
+### 3. Custom Port Configuration
 
-Hosted a responsive static website using Apache's DocumentRoot:
+Modified the default HTTP listening port from `80` to `8080`.
+
+```apache
+Listen 8080
+```
+
+Validated Apache configuration:
+
+```bash
+sudo httpd -t
+```
+
+Restarted Apache:
+
+```bash
+sudo systemctl restart httpd
+```
+
+Verified the listening port:
+
+```bash
+sudo ss -tulnp | grep ':8080'
+```
+
+### 4. Custom DocumentRoot Configuration
+
+Configured Apache to serve website files from a custom directory.
+
+```text
+/var/www/mywebsite
+```
+
+Example configuration:
+
+```apache
+Listen 8080
+
+DocumentRoot "/var/www/mywebsite"
+
+<Directory "/var/www/mywebsite">
+    Options -Indexes +FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+```
+
+### 5. Static Website Deployment
+
+Deployed the website files into Apache's DocumentRoot.
+
+Default website directory:
 
 ```text
 /var/www/html/
 ```
 
-Configured website ownership and permissions:
+Configured ownership and permissions:
 
 ```bash
 sudo chown -R apache:apache /var/www/html/
 
-sudo chmod 755 /var/www/html/
+sudo find /var/www/html -type d -exec chmod 755 {} \;
+
+sudo find /var/www/html -type f -exec chmod 644 {} \;
 ```
 
-### 4. SELinux Configuration
+### 6. SELinux Configuration
 
-Configured appropriate SELinux contexts for website content.
+Configured SELinux contexts to allow Apache to read website content.
 
 ```bash
 sudo semanage fcontext -a -t httpd_sys_content_t "/var/www/mywebsite(/.*)?"
@@ -199,9 +298,19 @@ sudo semanage fcontext -a -t httpd_sys_content_t "/var/www/mywebsite(/.*)?"
 sudo restorecon -Rv /var/www/mywebsite
 ```
 
-### 5. Firewall Configuration
+Verified security contexts:
 
-Allowed incoming HTTP traffic through firewalld:
+```bash
+ls -ldZ /var/www/mywebsite
+```
+
+**Note:** SELinux remains enabled. Appropriate security contexts are configured instead of disabling SELinux.
+
+### 7. Firewall Configuration
+
+Allowed incoming HTTP traffic through firewalld.
+
+For the default HTTP port:
 
 ```bash
 sudo firewall-cmd --permanent --add-service=http
@@ -209,7 +318,7 @@ sudo firewall-cmd --permanent --add-service=http
 sudo firewall-cmd --reload
 ```
 
-For custom HTTP ports:
+For the custom TCP port `8080`:
 
 ```bash
 sudo firewall-cmd --permanent --add-port=8080/tcp
@@ -217,70 +326,232 @@ sudo firewall-cmd --permanent --add-port=8080/tcp
 sudo firewall-cmd --reload
 ```
 
-### 6. Ngrok Configuration
+Verified firewall configuration:
 
-Installed ngrok, authenticated using an account authentication token, and created a public tunnel.
+```bash
+sudo firewall-cmd --list-all
+```
 
-Authentication:
+### 8. Local Website Verification
+
+Tested the website using curl:
+
+```bash
+curl -I http://localhost
+```
+
+Accessed the website using the Linux server's private IP address:
+
+```text
+http://SERVER_PRIVATE_IP
+```
+
+For a custom port:
+
+```text
+http://SERVER_PRIVATE_IP:8080
+```
+
+### 9. Ngrok Installation and Authentication
+
+Installed ngrok using the official installation instructions.
+
+Official documentation:
+
+https://ngrok.com/docs/getting-started/
+
+Configured the authentication token:
 
 ```bash
 ngrok config add-authtoken YOUR_AUTH_TOKEN
 ```
 
-Starting the tunnel:
+Verified the configuration:
+
+```bash
+ngrok config check
+```
+
+### 10. Public Website Access Using Ngrok
+
+Started the tunnel for Apache running on port `80`:
 
 ```bash
 ngrok http 80
 ```
 
-For a custom Apache port:
+For Apache running on port `8080`:
 
 ```bash
 ngrok http 8080
 ```
 
-Accessed the hosted website using the public HTTPS forwarding URL generated by ngrok.
+Ngrok generated a public HTTPS forwarding URL.
 
-## Documentation
+Accessed the hosted static website using this URL from another network.
 
-Detailed technical documentation is available in the `docs/` directory.
+**Important:** Ngrok creates an outbound tunnel. Direct inbound firewall access to the Apache port is not normally required for ngrok forwarding. The Apache service must still be reachable by the local ngrok agent.
 
-| Documentation | Description |
+---
+
+## Configuration Files & Directories
+
+An important part of this project was understanding the purpose of Apache's configuration files and directories.
+
+| Path | Description |
 |---|---|
-| Apache HTTPD Static Website & Ngrok Lab | Complete step-by-step installation and configuration guide |
-| Troubleshooting Guide | Common HTTPD, SELinux, firewalld, networking, and ngrok issues with solutions |
+| `/etc/httpd/` | Main Apache configuration directory |
+| `/etc/httpd/conf/httpd.conf` | Primary HTTPD configuration file |
+| `/etc/httpd/conf.d/` | Additional configuration files |
+| `/etc/httpd/conf.modules.d/` | Module loading configuration |
+| `/var/www/html/` | Default website DocumentRoot |
+| `/var/log/httpd/access_log` | Incoming HTTP request logs |
+| `/var/log/httpd/error_log` | Apache error and diagnostic logs |
+| `/usr/lib/systemd/system/httpd.service` | Packaged HTTPD systemd service unit |
 
-## Screenshots
+---
 
-Screenshots demonstrating the practical implementation will be added here.
+## Skills Demonstrated
+
+This project provided hands-on experience with the following Linux System Administration concepts:
+
+**Linux Service Management**
+- Package installation using DNF.
+- Starting, stopping, restarting, and enabling services.
+- Managing services using systemctl.
+- Monitoring service status.
+
+**Apache Web Server Administration**
+- Understanding Apache architecture.
+- Managing httpd.conf.
+- Configuring Listen and DocumentRoot.
+- Configuring Virtual Hosts.
+- Hosting static website content.
+
+**Linux Security**
+- Understanding SELinux modes.
+- Managing SELinux file contexts.
+- Managing Linux file ownership and permissions.
+- Restricting unnecessary directory access.
+
+**Networking & Firewall**
+- Understanding TCP ports.
+- Checking listening services using ss.
+- Managing firewalld zones and rules.
+- Testing HTTP connectivity using curl.
+- Understanding local network and public internet access.
+
+**Ngrok Tunneling**
+- Installing the ngrok agent.
+- Configuring authentication.
+- Creating public HTTPS tunnels.
+- Exposing locally hosted services to remote users.
+
+---
+
+## Screenshots & Demonstration
+
+Practical screenshots will be maintained in the `screenshots/` directory.
 
 | Screenshot | Description |
 |---|---|
-| HTTPD Service | Apache HTTPD running successfully |
-| Apache Configuration | Custom Apache configuration |
-| Firewall Configuration | HTTP port allowed through firewalld |
-| Local Website Access | Website accessed using the Linux server IP |
-| Ngrok Public Access | Website accessed using the public ngrok HTTPS URL |
+| HTTPD Service | Apache service running successfully |
+| Apache Configuration | Custom listening port and DocumentRoot |
+| Firewall Configuration | HTTP traffic allowed through firewalld |
+| Local Website | Static website accessed using the Linux server IP |
+| Ngrok Tunnel | Active ngrok tunnel and forwarding URL |
+| Public Website | Website accessed through the public HTTPS URL |
+
+### Website Preview
+
+<!-- Add your actual website screenshot here after completing the lab. -->
+
+<!-- ![Website Preview](screenshots/local-website-access.png) -->
+
+### End-to-End Demo
+
+After recording your browser demonstration, save it as `screenshots/httpd-ngrok-demo.gif` and uncomment the following line:
+
+<!-- ![Apache HTTPD and Ngrok Demo](screenshots/httpd-ngrok-demo.gif) -->
+
+---
+
+## Troubleshooting
+
+Created a separate troubleshooting reference covering common issues encountered during the implementation.
+
+| Issue | Troubleshooting Area |
+|---|---|
+| HTTPD service fails to start | Apache configuration and systemd |
+| Port already in use | Network and process diagnostics |
+| 403 Forbidden | Permissions, Apache access rules, SELinux |
+| 404 Not Found | DocumentRoot and website files |
+| Website not accessible remotely | Network and firewall |
+| SELinux permission denial | File security contexts |
+| Ngrok authentication failure | Token configuration |
+| Ngrok connection refused | Local service and port configuration |
+| Public tunnel unavailable | Ngrok agent and connectivity |
+
+See: **[Troubleshooting Guide](docs/troubleshooting.md)**
+
+---
+
+## Documentation
+
+Detailed implementation documentation is available in the `docs/` directory.
+
+| Documentation | Description |
+|---|---|
+| [Apache HTTPD Static Website & Ngrok Lab](docs/apache-httpd-static-website-ngrok-lab.md) | Complete step-by-step installation and configuration guide |
+| [Troubleshooting Guide](docs/troubleshooting.md) | Common issues, diagnostic commands, and solutions |
+
+---
 
 ## Security Considerations
+
+Security was considered throughout the implementation.
 
 - Keep SELinux enabled and configure appropriate security contexts.
 - Avoid unnecessarily broad file and directory permissions.
 - Expose only the required firewall ports.
-- Never upload ngrok authentication tokens to GitHub.
-- Do not expose sensitive files or administrative interfaces through public tunnels.
-- Remember that a public ngrok URL makes the local website accessible to external users.
-
-## Key Takeaway
-
-This project provided practical experience with Apache HTTPD administration, Linux networking, firewall configuration, SELinux security, static website hosting, and ngrok tunneling.
-
-It helped strengthen my understanding of how Linux servers host web applications and how locally running services can be securely exposed for remote access.
+- Never publish ngrok authentication tokens or secrets in GitHub.
+- Avoid exposing sensitive administrative interfaces through public tunnels.
+- Understand that a public ngrok URL makes the local website reachable by external users.
+- Validate Apache configuration before restarting the service.
 
 ---
 
-**Author:** Linux System Administration & DevOps Practice Lab
+## Key Learnings
 
-**Project Type:** Hands-on Linux System Administration
+Through this hands-on project, I developed a better understanding of how a Linux machine can function as a web server in a real-world infrastructure environment.
 
-**Focus Areas:** Apache HTTPD | Linux | Networking | SELinux | firewalld | ngrok | Web Hosting
+I learned how Apache HTTPD serves static content, how configuration directives control its behavior, how SELinux and firewalld contribute to server security, and how ngrok can expose a locally running web service to remote users.
+
+Most importantly, this lab helped connect multiple Linux administration concepts into a single working infrastructure workflow instead of learning each command in isolation.
+
+---
+
+## Future Improvements
+
+Potential improvements to extend this lab:
+
+- Configure name-based Apache Virtual Hosts.
+- Implement HTTPS using SSL/TLS certificates.
+- Configure Apache access and error log rotation.
+- Implement custom error pages.
+- Configure Apache authentication.
+- Set up automated log monitoring.
+- Explore reverse proxy configuration.
+- Deploy the website using an automated Ansible playbook.
+
+---
+
+<div align="center">
+
+### Built as a Hands-on Linux System Administration Project
+
+**Linux Administration | Apache HTTPD | Networking | SELinux | firewalld | Ngrok**
+
+*Learn by building. Understand by troubleshooting. Improve by documenting.*
+
+</div>
