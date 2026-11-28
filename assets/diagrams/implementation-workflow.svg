@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 470" width="1100" height="470" role="img" aria-label="End-to-End Implementation Workflow Diagram">
+  <defs>
+    <linearGradient id="bgGrad3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="cardGrad3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1f2937"/>
+      <stop offset="100%" stop-color="#161b22"/>
+    </linearGradient>
+    <linearGradient id="doneGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <filter id="glowW" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="2" y="2" width="1096" height="466" rx="16" fill="url(#bgGrad3)" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#f0f6fc" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold">END-TO-END IMPLEMENTATION WORKFLOW — 13-STEP PIPELINE</text>
+  <g transform="translate(838, 20)">
+    <rect width="230" height="24" rx="12" fill="#0f2942" stroke="#38bdf8" stroke-width="1"/>
+    <circle cx="15" cy="12" r="4" fill="#38bdf8">
+      <animate attributeName="opacity" values="1;0.25;1" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+    <text x="27" y="16" fill="#bae6fd" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11" font-weight="bold">SETUP • SECURE • EXPOSE</text>
+  </g>
+
+  <!-- Phase Labels -->
+  <text x="44" y="76" fill="#7dd3fc" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11" font-weight="bold">PHASE 1 • INSTALL &amp; DEPLOY</text>
+  <text x="1058" y="206" text-anchor="end" fill="#fcd34d" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11" font-weight="bold">PHASE 2 • CONFIGURE, HARDEN &amp; VALIDATE (RIGHT TO LEFT)</text>
+  <text x="44" y="336" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11" font-weight="bold">PHASE 3 • PUBLIC HTTPS EXPOSURE &amp; VERIFICATION</text>
+
+  <!-- Row 1 Animated Connectors (Left -> Right, y=128) -->
+  <path d="M 218 128 L 250 128" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrBlue)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 428 128 L 460 128" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrBlue)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 638 128 L 670 128" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrBlue)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 848 128 L 880 128" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrBlue)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Right U-Turn Connector -->
+  <path d="M 1058 128 L 1070 128 Q 1082 128 1082 142 L 1082 244 Q 1082 258 1070 258 L 1062 258" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrAmber)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Row 2 Animated Connectors (Right -> Left, y=258) -->
+  <path d="M 884 258 L 852 258" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrAmber)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 674 258 L 642 258" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrAmber)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 464 258 L 432 258" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrAmber)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 254 258 L 222 258" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrAmber)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Left U-Turn Connector -->
+  <path d="M 44 258 L 32 258 Q 20 258 20 272 L 20 374 Q 20 388 32 388 L 40 388" fill="none" stroke="#a78bfa" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrPurple)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Row 3 Animated Connectors (Left -> Right, y=388) -->
+  <path d="M 268 388 L 303 388" stroke="#a78bfa" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrPurple)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 531 388 L 566 388" stroke="#a78bfa" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrPurple)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+  <path d="M 794 388 L 829 388" stroke="#34d399" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrGreen)">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="0.8s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Traveling Glowing Pulse Dots along Full Pipeline -->
+  <circle r="4.5" fill="#38bdf8" opacity="0" filter="url(#glowW)">
+    <animateMotion dur="7.5s" repeatCount="indefinite" path="M 131 128 L 971 128 Q 1080 128 1080 193 Q 1080 258 971 258 L 131 258 Q 20 258 20 323 Q 20 388 156 388 L 945 388"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="7.5s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="4.5" fill="#fbbf24" opacity="0" filter="url(#glowW)">
+    <animateMotion dur="7.5s" begin="2.5s" repeatCount="indefinite" path="M 131 128 L 971 128 Q 1080 128 1080 193 Q 1080 258 971 258 L 131 258 Q 20 258 20 323 Q 20 388 156 388 L 945 388"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="7.5s" begin="2.5s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="4.5" fill="#34d399" opacity="0" filter="url(#glowW)">
+    <animateMotion dur="7.5s" begin="5.0s" repeatCount="indefinite" path="M 131 128 L 971 128 Q 1080 128 1080 193 Q 1080 258 971 258 L 131 258 Q 20 258 20 323 Q 20 388 156 388 L 945 388"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="7.5s" begin="5.0s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ROW 1 CARDS (y=88, h=80, w=174) -->
+  <g transform="translate(44, 88)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#38bdf8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">01 • START</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Prepare Linux Env</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">RHEL / CentOS / Fedora</text>
+  </g>
+
+  <g transform="translate(254, 88)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#38bdf8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">02 • INSTALL</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Install Apache</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">dnf install -y httpd</text>
+  </g>
+
+  <g transform="translate(464, 88)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#38bdf8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">03 • SERVICE</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Start &amp; Enable</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">systemctl enable --now</text>
+  </g>
+
+  <g transform="translate(674, 88)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#38bdf8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">04 • PORT</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Configure Port</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">Listen 8080</text>
+  </g>
+
+  <g transform="translate(884, 88)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#38bdf8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">05 • DEPLOY</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Deploy Northstar</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">/var/www/html/</text>
+  </g>
+
+  <!-- ROW 2 CARDS (Right -> Left) -->
+  <g transform="translate(884, 218)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#fbbf24" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">06 • CONFIG</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">DocumentRoot</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">&lt;Directory&gt; Access</text>
+  </g>
+
+  <g transform="translate(674, 218)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#fbbf24" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">07 • PERMISSIONS</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">File Permissions</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">Dirs 755 • Files 644</text>
+  </g>
+
+  <g transform="translate(464, 218)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#fbbf24" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">08 • SELINUX</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">SELinux Contexts</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">restorecon -Rv</text>
+  </g>
+
+  <g transform="translate(254, 218)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#fbbf24" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">09 • FIREWALL</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Configure firewalld</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">Allow 8080/tcp</text>
+  </g>
+
+  <g transform="translate(44, 218)">
+    <rect width="174" height="80" rx="10" fill="url(#cardGrad3)" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="14" y="24" fill="#fbbf24" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">10 • VERIFY</text>
+    <text x="14" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">Validate Locally</text>
+    <text x="14" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">httpd -t • curl :8080</text>
+  </g>
+
+  <!-- ROW 3 CARDS (Left -> Right) -->
+  <g transform="translate(44, 348)">
+    <rect width="224" height="80" rx="10" fill="url(#cardGrad3)" stroke="#a78bfa" stroke-width="1.4"/>
+    <text x="16" y="24" fill="#c4b5fd" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">11 • AUTHENTICATE</text>
+    <text x="16" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold">Install &amp; Auth ngrok</text>
+    <text x="16" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">ngrok config add-authtoken</text>
+  </g>
+
+  <g transform="translate(307, 348)">
+    <rect width="224" height="80" rx="10" fill="url(#cardGrad3)" stroke="#a78bfa" stroke-width="1.4"/>
+    <text x="16" y="24" fill="#c4b5fd" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">12 • TUNNEL</text>
+    <text x="16" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold">Start Ngrok Tunnel</text>
+    <text x="16" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">ngrok http 8080</text>
+  </g>
+
+  <g transform="translate(570, 348)">
+    <rect width="224" height="80" rx="10" fill="url(#cardGrad3)" stroke="#a78bfa" stroke-width="1.4"/>
+    <text x="16" y="24" fill="#c4b5fd" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">13 • PUBLIC TEST</text>
+    <text x="16" y="45" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold">Test Public HTTPS</text>
+    <text x="16" y="64" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">External Network Check</text>
+  </g>
+
+  <g transform="translate(833, 348)">
+    <rect width="224" height="80" rx="10" fill="url(#doneGrad)" stroke="#34d399" stroke-width="1.8"/>
+    <circle cx="204" cy="20" r="5" fill="#34d399">
+      <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+    </circle>
+    <text x="16" y="24" fill="#6ee7b7" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">DONE • LIVE</text>
+    <text x="16" y="45" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Lab Completed</text>
+    <text x="16" y="64" fill="#a7f3d0" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10">Hosted, Secured &amp; Live</text>
+  </g>
+</svg>

@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 400" width="1100" height="400" role="img" aria-label="Public Internet Access Using Ngrok Architecture Diagram">
+  <defs>
+    <linearGradient id="bgGrad2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="cardGrad2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1f2937"/>
+      <stop offset="100%" stop-color="#161b22"/>
+    </linearGradient>
+    <filter id="glowPurple" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowGreen2" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+    </marker>
+    <marker id="arrowCyan2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowGreen2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="2" y="2" width="1096" height="396" rx="16" fill="url(#bgGrad2)" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#f0f6fc" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold">PUBLIC INTERNET ACCESS — NGROK HTTPS TUNNEL FLOW</text>
+  <g transform="translate(920, 20)">
+    <rect width="148" height="24" rx="12" fill="#22133b" stroke="#a78bfa" stroke-width="1"/>
+    <circle cx="15" cy="12" r="4" fill="#c084fc">
+      <animate attributeName="opacity" values="1;0.25;1" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+    <text x="27" y="16" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11" font-weight="bold">HTTPS • TUNNEL</text>
+  </g>
+
+  <!-- Zone 1: Public Internet & Ngrok Cloud -->
+  <rect x="22" y="68" width="420" height="148" rx="14" fill="#1b1330" fill-opacity="0.45" stroke="#5b21b6" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="38" y="57" width="234" height="22" rx="6" fill="#2e1065" stroke="#6d28d9" stroke-width="1"/>
+  <text x="155" y="72" text-anchor="middle" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10.5" font-weight="bold">PUBLIC INTERNET &amp; NGROK CLOUD</text>
+
+  <!-- Zone 2: Private Linux Server -->
+  <rect x="546" y="68" width="532" height="148" rx="14" fill="#0f172a" fill-opacity="0.55" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="562" y="57" width="240" height="22" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="682" y="72" text-anchor="middle" fill="#cbd5e1" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10.5" font-weight="bold">LINUX SERVER (PRIVATE NETWORK)</text>
+
+  <!-- Segment 1: Remote User -> Ngrok Cloud -->
+  <path d="M 176 146 L 236 146" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrowPurple)">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.9s" repeatCount="indefinite"/>
+  </path>
+  <text x="206" y="133" text-anchor="middle" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10.5" font-weight="bold">HTTPS</text>
+
+  <!-- Segment 2: Ngrok Cloud -> Ngrok Agent -->
+  <path d="M 426 146 L 558 146" fill="none" stroke="#c084fc" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#arrowPurple)">
+    <animate attributeName="stroke-dashoffset" from="26" to="0" dur="0.85s" repeatCount="indefinite"/>
+  </path>
+  <rect x="444" y="114" width="100" height="22" rx="11" fill="#2e1065" stroke="#a78bfa" stroke-width="1"/>
+  <text x="494" y="129" text-anchor="middle" fill="#e9d5ff" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="9.5" font-weight="bold">TLS TUNNEL</text>
+  <text x="494" y="166" text-anchor="middle" fill="#c4b5fd" font-family="Arial, Helvetica, sans-serif" font-size="10.5">Outbound Tunnel</text>
+
+  <!-- Segment 3: Ngrok Agent -> Apache HTTPD -->
+  <path d="M 702 146 L 748 146" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrowCyan2)">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.9s" repeatCount="indefinite"/>
+  </path>
+  <text x="725" y="133" text-anchor="middle" fill="#7dd3fc" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10.5" font-weight="bold">:8080</text>
+
+  <!-- Segment 4: Apache HTTPD -> Northstar -->
+  <path d="M 892 146 L 928 146" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrowCyan2)">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.9s" repeatCount="indefinite"/>
+  </path>
+  <text x="910" y="133" text-anchor="middle" fill="#6ee7b7" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10.5" font-weight="bold">Read</text>
+
+  <!-- Animated Return Path -->
+  <path d="M 998 194 L 998 292 Q 998 306 984 306 L 120 306 Q 106 306 106 292 L 106 198" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrowGreen2)">
+    <animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- Return Path Badge -->
+  <rect x="320" y="290" width="460" height="30" rx="15" fill="#06281e" stroke="#10b981" stroke-width="1.2"/>
+  <text x="550" y="309" text-anchor="middle" fill="#a7f3d0" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11.5" font-weight="bold">HTTPS Response  •  Northstar Static Website via Tunnel</text>
+
+  <!-- Traveling Glowing Packets -->
+  <circle r="5" fill="#c084fc" opacity="0" filter="url(#glowPurple)">
+    <animateMotion dur="3.6s" repeatCount="indefinite" path="M 176 146 L 932 146"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1" dur="3.6s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#34d399" opacity="0" filter="url(#glowGreen2)">
+    <animateMotion dur="3.8s" begin="1.5s" repeatCount="indefinite" path="M 998 194 L 998 292 Q 998 306 984 306 L 120 306 Q 106 306 106 292 L 106 198"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1" dur="3.8s" begin="1.5s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Node 1: Remote User -->
+  <g transform="translate(36, 98)">
+    <rect width="140" height="96" rx="12" fill="url(#cardGrad2)" stroke="#a78bfa" stroke-width="1.6"/>
+    <rect x="16" y="0" width="108" height="4" rx="2" fill="#a78bfa"/>
+    <text x="70" y="32" text-anchor="middle" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">EXTERNAL</text>
+    <text x="70" y="56" text-anchor="middle" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Remote User</text>
+    <text x="70" y="77" text-anchor="middle" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11">Any Browser</text>
+  </g>
+
+  <!-- Node 2: Ngrok Cloud -->
+  <g transform="translate(240, 98)">
+    <rect width="186" height="96" rx="12" fill="url(#cardGrad2)" stroke="#c084fc" stroke-width="1.6"/>
+    <rect x="16" y="0" width="154" height="4" rx="2" fill="#c084fc"/>
+    <text x="93" y="32" text-anchor="middle" fill="#e9d5ff" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">PUBLIC EDGE</text>
+    <text x="93" y="56" text-anchor="middle" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Ngrok Cloud</text>
+    <text x="93" y="77" text-anchor="middle" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11">Public HTTPS URL</text>
+  </g>
+
+  <!-- Node 3: Ngrok Agent -->
+  <g transform="translate(562, 98)">
+    <rect width="140" height="96" rx="12" fill="url(#cardGrad2)" stroke="#a78bfa" stroke-width="1.6"/>
+    <rect x="16" y="0" width="108" height="4" rx="2" fill="#a78bfa"/>
+    <text x="70" y="32" text-anchor="middle" fill="#ddd6fe" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">TUNNEL AGENT</text>
+    <text x="70" y="56" text-anchor="middle" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Ngrok Agent</text>
+    <text x="70" y="77" text-anchor="middle" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11">ngrok http 8080</text>
+  </g>
+
+  <!-- Node 4: Apache HTTPD -->
+  <g transform="translate(752, 98)">
+    <rect width="140" height="96" rx="12" fill="url(#cardGrad2)" stroke="#f87171" stroke-width="1.6"/>
+    <rect x="16" y="0" width="108" height="4" rx="2" fill="#f87171"/>
+    <text x="70" y="32" text-anchor="middle" fill="#fca5a5" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">WEB SERVER</text>
+    <text x="70" y="56" text-anchor="middle" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Apache HTTPD</text>
+    <text x="70" y="77" text-anchor="middle" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11">localhost:8080</text>
+  </g>
+
+  <!-- Node 5: Northstar Site -->
+  <g transform="translate(932, 98)">
+    <rect width="132" height="96" rx="12" fill="url(#cardGrad2)" stroke="#34d399" stroke-width="1.6"/>
+    <rect x="16" y="0" width="100" height="4" rx="2" fill="#34d399"/>
+    <text x="66" y="32" text-anchor="middle" fill="#6ee7b7" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="10" font-weight="bold">DOCUMENTROOT</text>
+    <text x="66" y="56" text-anchor="middle" fill="#f8fafc" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">Northstar</text>
+    <text x="66" y="77" text-anchor="middle" fill="#94a3b8" font-family="DejaVu Sans Mono, Consolas, Courier New, monospace" font-size="11">/var/www/html</text>
+  </g>
+
+  <!-- Footer Legend -->
+  <g transform="translate(34, 365)">
+    <circle cx="6" cy="0" r="4.5" fill="#c084fc"/>
+    <text x="18" y="4" fill="#94a3b8" font-family="Arial, Helvetica, sans-serif" font-size="12">Public HTTPS &amp; Outbound Tunnel</text>
+
+    <circle cx="255" cy="0" r="4.5" fill="#38bdf8"/>
+    <text x="267" y="4" fill="#94a3b8" font-family="Arial, Helvetica, sans-serif" font-size="12">Local Loopback Forward (localhost:8080)</text>
+
+    <circle cx="545" cy="0" r="4.5" fill="#f87171"/>
+    <text x="557" y="4" fill="#94a3b8" font-family="Arial, Helvetica, sans-serif" font-size="12">Apache HTTPD</text>
+
+    <circle cx="685" cy="0" r="4.5" fill="#34d399"/>
+    <text x="697" y="4" fill="#94a3b8" font-family="Arial, Helvetica, sans-serif" font-size="12">Returned Static Website</text>
+  </g>
+</svg>

@@ -8,15 +8,13 @@
 *Deploy, harden, and publicly expose a static web application on RHEL-based Linux using Apache HTTPD, SELinux, firewalld, and ngrok tunneling.*
 
 <p>
-  <a href="https://github.com/YOUR_USERNAME/httpd-server/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/YOUR_USERNAME/httpd-server/main.yml?style=for-the-badge&label=Build%20Status" alt="Build Status" />
-  </a>
+  <img src="https://img.shields.io/badge/Status-Verified%20Lab-brightgreen?style=for-the-badge" alt="Status" />
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License" />
   </a>
   <img src="https://img.shields.io/badge/Version-v1.0.0-informational?style=for-the-badge" alt="Version" />
-  <a href="https://YOUR_NGROK_OR_LIVE_DEMO_URL">
-    <img src="https://img.shields.io/badge/Live%20Demo-View%20Online-brightgreen?style=for-the-badge&logo=ngrok&logoColor=white" alt="Live Demo" />
+  <a href="#screenshots--demonstration">
+    <img src="https://img.shields.io/badge/Live%20Demo-Screenshots%20%26%20Preview-purple?style=for-the-badge&logo=ngrok&logoColor=white" alt="Live Demo" />
   </a>
 </p>
 
@@ -33,12 +31,15 @@
 
 <br />
 
-![Demo](YOUR_GITHUB_CDN_GIF_LINK)
+<!-- Replace screenshots/ngrok-public-access.png with screenshots/httpd-ngrok-demo.gif once you record a demo GIF -->
+<img src="screenshots/ngrok-public-access.png" alt="Apache HTTPD & Ngrok Public Access Demo" width="85%" />
+
+<br /><br />
 
 <p>
   <a href="#overview">Overview</a> •
-  <a href="#architecture">Architecture</a> •
   <a href="#technology-stack">Tech Stack</a> •
+  <a href="#architecture">Architecture</a> •
   <a href="#implementation">Implementation</a> •
   <a href="#screenshots--demonstration">Screenshots</a> •
   <a href="#troubleshooting">Troubleshooting</a> •
@@ -76,7 +77,7 @@ The practical deployment uses a prepared static website called **Northstar**. It
 
 <div align="center">
 
-[![My Skills](https://skillicons.dev/icons?i=linux,fedora,html,css,js,bash)](https://skillicons.dev)
+[![My Skills](https://skillicons.dev/icons?i=linux,redhat,html,css,js,bash)](https://skillicons.dev)
 
 </div>
 
@@ -104,6 +105,13 @@ The practical deployment uses a prepared static website called **Northstar**. It
 
 A client on the local network connects to the Linux server on port `8080`. Firewalld permits the traffic, Apache handles the HTTP request, and the website files are served from the configured `DocumentRoot`.
 
+<div align="center">
+  <img src="assets/diagrams/local-network-flow.svg" alt="Local Network Access Animated Architecture Diagram" width="100%" />
+</div>
+
+<details>
+<summary>View Mermaid Source Diagram</summary>
+
 ```mermaid
 flowchart TD
     A["Client Browser"] -->|"HTTP :8080"| B["Linux Server"]
@@ -115,9 +123,18 @@ flowchart TD
     G -->|"HTML / CSS / JavaScript / Assets"| A
 ```
 
+</details>
+
 ### 2. Public Internet Access Using Ngrok
 
 The ngrok agent opens an outbound connection to ngrok's cloud service. External visitors connect to the generated public HTTPS URL; ngrok forwards their requests through the tunnel to Apache on the Linux machine's local port `8080`.
+
+<div align="center">
+  <img src="assets/diagrams/ngrok-public-flow.svg" alt="Public Internet Access Using Ngrok Animated Architecture Diagram" width="100%" />
+</div>
+
+<details>
+<summary>View Mermaid Source Diagram</summary>
 
 ```mermaid
 flowchart TD
@@ -130,9 +147,18 @@ flowchart TD
     G --> E --> D --> C --> B --> A
 ```
 
+</details>
+
 > **Security note:** The public tunnel makes the local website reachable from the internet. Only expose services that are safe to make public, and do not publish ngrok authentication tokens.
 
 ### 3. End-to-End Implementation Workflow
+
+<div align="center">
+  <img src="assets/diagrams/implementation-workflow.svg" alt="End-to-End Implementation Workflow Animated Diagram" width="100%" />
+</div>
+
+<details>
+<summary>View Mermaid Source Diagram</summary>
 
 ```mermaid
 flowchart TD
@@ -152,6 +178,8 @@ flowchart TD
     N --> O(["Lab Completed"])
 ```
 
+</details>
+
 ---
 
 ## Repository Structure
@@ -159,6 +187,11 @@ flowchart TD
 ```text
 httpd-server/
 ├── README.md
+├── assets/
+│   └── diagrams/
+│       ├── local-network-flow.svg
+│       ├── ngrok-public-flow.svg
+│       └── implementation-workflow.svg
 ├── docs/
 │   ├── apache-httpd-static-website-ngrok-lab.md
 │   └── troubleshooting.md
