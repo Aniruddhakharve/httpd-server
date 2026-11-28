@@ -94,7 +94,7 @@ The following architecture represents how users access the hosted website throug
 ## Repository Structure
 
 ```text
-apache-httpd-static-website-ngrok/
+httpd-server/
 │
 ├── README.md
 │
