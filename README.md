@@ -5,16 +5,45 @@
 
 **A Hands-on Linux System Administration Project**
 
+*Deploy, harden, and publicly expose a static web application on RHEL-based Linux using Apache HTTPD, SELinux, firewalld, and ngrok tunneling.*
+
 <p>
-  <img src="https://img.shields.io/badge/Linux-RHEL%20%7C%20CentOS%20%7C%20Fedora-black?logo=linux&logoColor=white" />
-  <img src="https://img.shields.io/badge/Web%20Server-Apache%20HTTPD-red?logo=apache" />
-  <img src="https://img.shields.io/badge/Website-HTML5%20%7C%20CSS3%20%7C%20JavaScript-orange" />
-  <img src="https://img.shields.io/badge/Security-SELinux%20%7C%20firewalld-blue" />
-  <img src="https://img.shields.io/badge/Tunneling-ngrok-purple" />
-  <img src="https://img.shields.io/badge/Project-Linux%20Administration-success" />
+  <a href="https://github.com/YOUR_USERNAME/httpd-server/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/YOUR_USERNAME/httpd-server/main.yml?style=for-the-badge&label=Build%20Status" alt="Build Status" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License" />
+  </a>
+  <img src="https://img.shields.io/badge/Version-v1.0.0-informational?style=for-the-badge" alt="Version" />
+  <a href="https://YOUR_NGROK_OR_LIVE_DEMO_URL">
+    <img src="https://img.shields.io/badge/Live%20Demo-View%20Online-brightgreen?style=for-the-badge&logo=ngrok&logoColor=white" alt="Live Demo" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Linux-RHEL%20%7C%20CentOS%20%7C%20Fedora-black?style=flat-square&logo=linux&logoColor=white" alt="Linux" />
+  <img src="https://img.shields.io/badge/Web%20Server-Apache%20HTTPD-red?style=flat-square&logo=apache&logoColor=white" alt="Apache HTTPD" />
+  <img src="https://img.shields.io/badge/Website-HTML5%20%7C%20CSS3%20%7C%20JavaScript-orange?style=flat-square" alt="Website Stack" />
+  <img src="https://img.shields.io/badge/Security-SELinux%20%7C%20firewalld-blue?style=flat-square" alt="Security" />
+  <img src="https://img.shields.io/badge/Tunneling-ngrok-purple?style=flat-square&logo=ngrok&logoColor=white" alt="Ngrok" />
+  <img src="https://img.shields.io/badge/Project-Linux%20Administration-success?style=flat-square" alt="Project" />
 </p>
 
 <p><b>Install. Configure. Secure. Host. Expose.</b></p>
+
+<br />
+
+![Demo](YOUR_GITHUB_CDN_GIF_LINK)
+
+<p>
+  <a href="#overview">Overview</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#technology-stack">Tech Stack</a> •
+  <a href="#implementation">Implementation</a> •
+  <a href="#screenshots--demonstration">Screenshots</a> •
+  <a href="#troubleshooting">Troubleshooting</a> •
+  <a href="#roadmap--future-improvements">Roadmap</a>
+</p>
 
 </div>
 
@@ -28,18 +57,44 @@ The lab brings together practical Linux System Administration concepts: Apache s
 
 The practical deployment uses a prepared static website called **Northstar**. Its HTML, CSS, JavaScript, and assets are deployed under `/var/www/html`, and Apache serves the website on TCP port `8080`. Ngrok forwards public HTTPS requests to the local Apache service.
 
-### What I Built
+### Key Features & What I Built
 
-- Installed, started, enabled, and verified Apache HTTPD.
-- Deployed an existing responsive static website (Northstar).
-- Configured Apache to listen on TCP port `8080`.
-- Configured `DocumentRoot` and the matching `<Directory>` access block.
-- Explored Apache configuration files and Virtual Hosts.
-- Set appropriate Linux file and directory permissions.
-- Applied and verified SELinux file contexts.
-- Allowed local network access through firewalld.
-- Installed and authenticated the ngrok agent.
-- Created a public HTTPS tunnel to the locally hosted website.
+- **Apache HTTPD Service Lifecycle:** Installed, started, enabled, and verified Apache HTTPD.
+- **Static Website Deployment:** Deployed an existing responsive static website (Northstar).
+- **Custom Port Binding:** Configured Apache to listen on TCP port `8080`.
+- **Directory & DocumentRoot Access Control:** Configured `DocumentRoot` and the matching `<Directory>` access block.
+- **Configuration & Virtual Host Exploration:** Explored Apache configuration files and Virtual Hosts.
+- **Least-Privilege Permissions:** Set appropriate Linux file and directory permissions.
+- **SELinux Policy Enforcement:** Applied and verified SELinux file contexts.
+- **Host Firewall Configuration:** Allowed local network access through firewalld.
+- **Ngrok Agent Setup:** Installed and authenticated the ngrok agent.
+- **Public HTTPS Exposure:** Created a public HTTPS tunnel to the locally hosted website.
+
+---
+
+## Technology Stack
+
+<div align="center">
+
+[![My Skills](https://skillicons.dev/icons?i=linux,fedora,html,css,js,bash)](https://skillicons.dev)
+
+</div>
+
+<br />
+
+| Technology | Purpose |
+|---|---|
+| RHEL / CentOS Stream / Fedora | Linux server environment |
+| Apache HTTPD | Web server |
+| HTML5 | Website structure |
+| CSS3 | Website styling and responsive design |
+| JavaScript | Browser-side interactivity |
+| DNF | Package management |
+| systemd | Service management |
+| SELinux | Mandatory access control |
+| firewalld | Firewall management |
+| ngrok | Public internet tunneling |
+| `curl` | HTTP request testing |
 
 ---
 
@@ -99,24 +154,6 @@ flowchart TD
 
 ---
 
-## Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| RHEL / CentOS Stream / Fedora | Linux server environment |
-| Apache HTTPD | Web server |
-| HTML5 | Website structure |
-| CSS3 | Website styling and responsive design |
-| JavaScript | Browser-side interactivity |
-| DNF | Package management |
-| systemd | Service management |
-| SELinux | Mandatory access control |
-| firewalld | Firewall management |
-| ngrok | Public internet tunneling |
-| `curl` | HTTP request testing |
-
----
-
 ## Repository Structure
 
 ```text
@@ -144,6 +181,28 @@ httpd-server/
 ## Implementation
 
 The commands below summarize the practical deployment. Replace example values only where the instructions say to do so. The main lab guide contains the detailed explanations and troubleshooting steps.
+
+<details>
+<summary><b>Environment Variables & Sensitive Configuration Reference (<code>.env</code> / Local Placeholders)</b></summary>
+
+<br />
+
+Keep secrets such as your ngrok authentication token out of Git commits, screenshots, and documentation. If you script or parameterize this lab locally with an `.env` file (excluded via `.gitignore`), use the following values:
+
+```env
+# Apache HTTPD Configuration
+APACHE_PORT=8080
+DOCUMENT_ROOT=/var/www/html
+
+# Network & Firewall Configuration
+FIREWALL_ZONE=public
+SERVER_PRIVATE_IP=YOUR_SERVER_PRIVATE_IP
+
+# Ngrok Authentication (Keep Private — Never Commit)
+NGROK_AUTHTOKEN=YOUR_AUTH_TOKEN
+```
+
+</details>
 
 ### 1. Apache HTTPD Installation
 
@@ -494,18 +553,27 @@ I gained hands-on experience with Apache HTTPD configuration, static website dep
 
 ---
 
-## Future Improvements
+## Roadmap & Future Improvements
+
+### Completed
+
+- [x] Install, start, enable, and verify Apache HTTPD on RHEL-based Linux.
+- [x] Deploy the Northstar responsive static website under `/var/www/html` on TCP port `8080`.
+- [x] Configure `DocumentRoot`, `<Directory>`, Linux permissions, SELinux file contexts, and `firewalld`.
+- [x] Expose the locally hosted website over HTTPS using ngrok tunneling.
+
+### Future Improvements
 
 Potential improvements to extend this lab:
 
-- Configure name-based Apache Virtual Hosts.
-- Implement HTTPS using SSL/TLS certificates.
-- Configure Apache access and error log rotation.
-- Implement custom error pages.
-- Configure Apache authentication.
-- Set up automated log monitoring.
-- Explore reverse proxy configuration.
-- Deploy the website using an automated Ansible playbook.
+- [ ] Configure name-based Apache Virtual Hosts.
+- [ ] Implement HTTPS using SSL/TLS certificates.
+- [ ] Configure Apache access and error log rotation.
+- [ ] Implement custom error pages.
+- [ ] Configure Apache authentication.
+- [ ] Set up automated log monitoring.
+- [ ] Explore reverse proxy configuration.
+- [ ] Deploy the website using an automated Ansible playbook.
 
 ---
 
