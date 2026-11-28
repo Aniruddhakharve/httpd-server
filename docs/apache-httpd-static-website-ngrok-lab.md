@@ -33,7 +33,7 @@ Most commands in this lab change the system, so they need administrator rights. 
 | **Root shell** | Run `sudo -i` once, then `dnf install -y httpd` | You are logged in as `root`. Run the same commands **without** the `sudo` prefix. | 
 | **No prefix** | `curl -I http://localhost` | The command needs no privileges, or it **must not** run as root. All `ngrok` commands belong here. | 
 
-> \[!NOTE\]
+> [!NOTE]
 > Writing files uses `sudo tee` in this guide instead of `sudo echo "text" > file`. In the second form the **redirection** (`>`) is performed by your unprivileged shell, so it fails with "Permission denied" even though `echo` runs under `sudo`.
 
 ### Placeholders
@@ -42,13 +42,13 @@ Text in angle brackets is a placeholder that you must replace with your own valu
 
 ### Callouts
 
-> \[!NOTE\]
+> [!NOTE]
 > Useful background information.
 
-> \[!TIP\]
+> [!TIP]
 > A shortcut or good habit.
 
-> \[!WARNING\]
+> [!WARNING]
 > Something that commonly breaks or has a security impact.
 
 [↑ Back to Table of Contents](#table-of-contents)
@@ -189,7 +189,7 @@ hostname -I
 
 For a shorter view, use `ip -4 -br addr`.
 
-> \[!TIP\]
+> [!TIP]
 > If `hostname -I` prints several addresses (Docker, libvirt, VPN), pick the one on the same network as your client machine.
 
 ### 2.4 Confirm sudo rights and internet access
@@ -219,10 +219,10 @@ The Apache commands in this lab are the same on all three distributions. These a
 | SELinux | Enforcing | Enforcing | Enforcing | 
 | Default test page branding | Red Hat | CentOS | Fedora | 
 
-> \[!NOTE\]
+> [!NOTE]
 > On **RHEL**, `dnf` cannot see `httpd` until the system is registered. If `sudo dnf install httpd` says "No match for argument", run `sudo subscription-manager register` and try again.
 
-> \[!NOTE\]
+> [!NOTE]
 > `dnf` is `dnf4` on RHEL and CentOS Stream and `dnf5` on current Fedora. The commands used in this lab (`update`, `install`, `remove`, `list`) work in both. Check which one you have with `dnf --version`.
 
 [↑ Back to Table of Contents](#table-of-contents)
@@ -244,7 +244,7 @@ sudo dnf update -y
 
 * Starting from a fully updated system avoids installing older versions of dependencies.
 
-> \[!TIP\]
+> [!TIP]
 > If a new kernel was installed, reboot with `sudo reboot` before continuing.
 
 ### 3.2 Install the httpd package
@@ -299,7 +299,7 @@ sudo systemctl enable httpd
 
 `systemctl enable` creates the symlink that makes systemd start `httpd` on every boot.
 
-> \[!TIP\]
+> [!TIP]
 > `sudo systemctl enable --now httpd` does both steps in one command.
 
 ### 3.6 Check the service status
@@ -357,10 +357,10 @@ Server: Apache/2.4.<minor> (Red Hat Enterprise Linux)
 
 ```
 
-> \[!NOTE\]
+> [!NOTE]
 > A **403** here is normal on a fresh install. The default `welcome.conf` returns the **Apache Test Page** with a `403` status because `/var/www/html` is empty. It disappears as soon as you add an `index.html`.
 
-> \[!WARNING\]
+> [!WARNING]
 > Installing and starting Apache does **not** open the firewall. The test above works because it runs on the same machine. Other machines are blocked until you configure `firewalld` in [Section 8](#8-configuring-firewalld).
 
 [↑ Back to Table of Contents](#table-of-contents)
@@ -469,10 +469,10 @@ Press `Ctrl+C` to stop.
 
 ## 5. Understanding and Modifying httpd.conf
 
-> \[!NOTE\]
+> [!NOTE]
 > **How Sections 5 to 9 fit together.** They build on each other on a single machine. Section 5.2 changes the port to **8080** and Section 5.3 changes the DocumentRoot to **/var/www/mywebsite**. Keep these changes for Sections 6 to 9. Section 6 is a separate exercise for deploying an existing static website. [Section 11](#11-complete-end-to-end-practical-lab) is the end-to-end deployment of the prepared Northstar website, using the directory that contains its `index.html` (shown as `/var/www/html` in the example).
 
-> \[!TIP\]
+> [!TIP]
 > Before editing any file, make a backup that preserves permissions and the SELinux context:
 >
 > ```
@@ -630,7 +630,7 @@ curl: (7) Failed to connect to 192.168.1.100 port 8080: No route to host
 
 Depending on the zone's target and any network firewall in between, you may see `No route to host` or a timeout. `Connection refused` is different. It means the packet **did** reach the server but nothing was listening on that port. Fix the firewall in [Section 8](#8-configuring-firewalld).
 
-> \[!NOTE\]
+> [!NOTE]
 > **SELinux and ports.** By default, SELinux lets `httpd` bind to ports 80, 81, 443, 488, 8008, 8009, 8443, 9000, and 8080. If you choose a different port (for example 8888), label it first:
 >
 > ```
@@ -697,7 +697,7 @@ DocumentRoot "/var/www/mywebsite"
 
 ```
 
-> \[!NOTE\]
+> [!NOTE]
 > The default file has `Options Indexes FollowSymLinks` in this block. The example above uses `-Indexes` to **disable directory listings**. A visitor who requests a folder without an `index.html` then gets `403 Forbidden` instead of a list of your files.
 
 **Step 3. Validate and reload**
@@ -739,7 +739,7 @@ Apache's default configuration starts with a deny-by-default rule:
 
 Access is granted only to the directories that you **explicitly** open with `Require all granted`. If `DocumentRoot` points to a folder that no `<Directory>` block covers, Apache denies the request with `403 Forbidden` and logs `AH01630: client denied by server configuration`. That is why the `<Directory>` path must be the new document root, or a parent of it that already grants access.
 
-> \[!NOTE\]
+> [!NOTE]
 > `/var/www/mywebsite` is **already** covered by the shipped `<Directory "/var/www">` block. Keep a dedicated, explicit block anyway. It documents your intent and keeps working if the default block changes. If you place the site **outside** `/var/www`, for example `/data/mywebsite`, the dedicated block is **mandatory**, and so is an SELinux label ([Section 7](#7-selinux-configuration)).
 
 ### 5.4 Virtual Hosts
@@ -790,10 +790,10 @@ curl -H "Host: www.mywebsite.local" http://localhost:8080
 
 ```
 
-> \[!WARNING\]
+> [!WARNING]
 > With name-based virtual hosts, a request whose `Host:` header matches **no** `ServerName` or `ServerAlias` is served by the **first** virtual host that Apache loads. Public tunnel URLs (Section 10) send their own hostname, so make your site's virtual host the first one loaded (for example by naming the file `00-mywebsite.conf`), or add a matching `ServerAlias`.
 
-> \[!TIP\]
+> [!TIP]
 > To keep the lab simple, remove the example virtual host before continuing, because the global `DocumentRoot` already serves the site:
 >
 > ```
@@ -929,7 +929,7 @@ namei -l /var/www/mywebsite/index.html
 
 Every directory in the path must allow the Apache process to traverse it.
 
-> \[!TIP\]
+> [!TIP]
 > **Production hardening.** Keep static website files owned by `root` or a deployment user and readable by Apache. The web server should not have write permission to the website unless the application genuinely needs it.
 
 ### 6.6 Step 6. Configure Apache to serve the website
@@ -1012,7 +1012,7 @@ sudo tail -n 10 /var/log/httpd/access_log
 
 ```
 
-> \[!NOTE\]
+> [!NOTE]
 > If the page returns `403 Forbidden`, check Linux permissions and SELinux labels. If it returns `404 Not Found`, confirm that the `DocumentRoot` contains `index.html`. If the HTML loads but the styling or images do not, inspect the asset paths and the files in the website directory.
 
 [↑ Back to Table of Contents](#table-of-contents)
@@ -1313,7 +1313,7 @@ public (default, active)
 
 * The **active** zone is the zone(s) that currently have an interface or source assigned. **Your rule must be added to the active zone of the interface that receives the traffic.**
 
-> \[!NOTE\]
+> [!NOTE]
 > **Fedora.** Fedora Workstation uses the `FedoraWorkstation` zone, which already allows ports 1025–65535, so port 8080 may work without any rule. Fedora Server uses `FedoraServer`, which behaves like `public`. Still, add explicit rules. They make the lab work identically everywhere and document your intent.
 
 ### 8.5 Allow HTTP traffic on port 80
@@ -1387,7 +1387,7 @@ sudo firewall-cmd --runtime-to-permanent
 
 ```
 
-> \[!WARNING\]
+> [!WARNING]
 > The classic mistake is to add a rule **without** `--permanent`. It works until the next reboot or `--reload`, then the site mysteriously disappears. The opposite mistake is to add `--permanent` and forget `--reload`, so nothing seems to happen.
 
 ### 8.10 Remove a previously added port rule
@@ -1421,7 +1421,7 @@ sudo firewall-cmd --reload
 
 ```
 
-> \[!IMPORTANT\]
+> [!IMPORTANT]
 > Do **not** stop or disable `firewalld` to "make it work". Open exactly the port you need. **ngrok does not need any inbound firewall rule**, because the ngrok agent makes an **outbound** connection and then talks to Apache over the loopback interface (Section 10).
 
 [↑ Back to Table of Contents](#table-of-contents)
@@ -1440,7 +1440,7 @@ sudo firewall-cmd --reload
 
 Because the lab uses port 8080, you must include `:8080` in every URL. A URL without a port means port 80 and gives "connection refused".
 
-> \[!NOTE\]
+> [!NOTE]
 > `localhost` can resolve to the IPv4 address `127.0.0.1` or the IPv6 address `::1`. A plain `Listen 8080` serves both. If you ever restrict Apache with `Listen 127.0.0.1:8080`, use `http://127.0.0.1:8080` instead of `localhost`.
 
 ### 9.2 Find the server IP address
@@ -1493,7 +1493,7 @@ Test-NetConnection <server-ip> -Port 8080
 
 `TcpTestSucceeded : True` means the network path and the firewall are open. A browser on a phone connected to the same Wi-Fi is also a valid test.
 
-> \[!WARNING\]
+> [!WARNING]
 > Testing with `curl http://<server-ip>:8080` **on the server itself** does **not** prove that the firewall is open. Traffic from a machine to its own address uses the loopback interface, which `firewalld` always trusts. Always test the firewall from a **different** machine.
 
 ### 9.5 If the website does not open: troubleshoot from the inside out
@@ -1570,7 +1570,7 @@ flowchart LR
 | Encryption | None (plain HTTP) | HTTPS between the visitor and ngrok | 
 | Depends on third party | No | **Yes** (ngrok service and account) | 
 
-> \[!WARNING\]
+> [!WARNING]
 > A tunnel makes your server **public**. Read [Section 10.6, Security implications](#106-f-security-implications-of-exposing-a-local-service) before you start one.
 
 ### 10.2 B. Creating an ngrok account
@@ -1589,7 +1589,7 @@ flowchart LR
 
 ### 10.3 C. Installing ngrok on RHEL, CentOS Stream, and Fedora
 
-> \[!IMPORTANT\]
+> [!IMPORTANT]
 > **ngrok does not publish an official RPM package or a `dnf`/`yum` repository.** At the time of writing, the official Linux download page offers three methods: an **APT repository** (Debian/Ubuntu), a **Snap package**, and a **standalone binary** (a `.tgz` archive). The binary has **no runtime dependencies**, so it is the recommended official method for RPM-based distributions. There is no RPM to install. Check <https://ngrok.com/downloads/linux> before you start in case this has changed.
 
 **Step 1. Make sure `tar` is installed**
@@ -1648,7 +1648,7 @@ ngrok version 3.39.x
 
 * `ngrok version` proves that the binary works and shows the agent version.
 
-> \[!NOTE\]
+> [!NOTE]
 > Run `ngrok` as your **normal user**, **not** with `sudo` or as root. The agent stores its configuration in the home directory of the user who runs it, and `sudo` on RHEL-family systems does not search `/usr/local/bin` by default.
 
 **Update and remove**
@@ -1733,7 +1733,7 @@ Valid configuration file at /home/<user>/.config/ngrok/ngrok.yml
 
 `chmod 600` means only your user can read the file. `ngrok config check` validates the file and prints its location. You can also inspect it safely with `ls -l ~/.config/ngrok/`. Do **not** `cat` the file in a screen share.
 
-> \[!TIP\]
+> [!TIP]
 > For scripts and containers, the token can come from the environment variable `NGROK_AUTHTOKEN` instead of the file.
 
 ### 10.5 E. Starting the ngrok tunnel
@@ -1837,7 +1837,7 @@ Always copy the URL from the `Forwarding` line of the **current** session, and c
 
 ### 10.6 F. Security implications of exposing a local service
 
-> \[!WARNING\]
+> [!WARNING]
 > A tunnel bypasses your router, NAT, and perimeter firewall on purpose. **Everything reachable through the forwarded port becomes reachable from the whole internet.**
 
 | Risk | What to do | 
@@ -1880,7 +1880,7 @@ Always copy the URL from the `Forwarding` line of the **current** session, and c
 
 10. Access the website through its public HTTPS URL from a different network.
 
-> \[!NOTE\]
+> [!NOTE]
 > This end-to-end deployment uses the **already prepared Northstar website**. You do not need to write a new `index.html`, CSS, JavaScript, or image files for this practical lab. Section 6 contains a separate small sample website exercise for learning how static website files are structured. For this deployment, use the Northstar website files.
 >
 > Run this lab on a fresh machine, or carefully review any existing changes from Sections 5 to 9 before starting. Every step lists the objective, command, reason, expected result, and what to check if something goes wrong. Steps 0 to 9 run on the server. The later verification steps use another device or network.
@@ -2430,7 +2430,7 @@ The Northstar website files in `/var/www/html` can remain there. Remove them onl
 
 ## 12. Troubleshooting Guide
 
-> \[!TIP\]
+> [!TIP]
 > For extended diagnostic walk-throughs and additional failure scenarios, see the dedicated [**Troubleshooting Guide**](troubleshooting.md).
 
 ### 12.1 A method that works every time
@@ -2753,7 +2753,7 @@ I run `sudo ss -tlnp 'sport = :8080'`. It shows the listening socket and the pro
 | "What is the difference between a runtime and a permanent firewall rule?" | [Section 8.9](#89-runtime-vs-permanent-rules) | 
 | "What would you do differently in production?" | HTTPS with a real certificate (`mod_ssl`), a real DNS name, root-owned content, log rotation, and no ngrok. Use a reverse proxy or a load balancer instead. | 
 
-> \[!TIP\]
+> [!TIP]
 > Say what **you** did and **why**. Interviewers care more about your reasoning ("I used `restorecon` because the file had the wrong label") than about memorized commands.
 
 [↑ Back to Table of Contents](#table-of-contents)
