@@ -1,30 +1,69 @@
+> **Navigation:** [← Back to README](../README.md) • [Full Lab Guide](apache-httpd-static-website-ngrok-lab.md)
+
+<div align="center">
+
 # Apache HTTPD, Static Website & Ngrok – Troubleshooting Guide
 
-A practical troubleshooting guide for diagnosing and resolving common issues encountered while installing, configuring, and managing Apache HTTPD on RHEL, CentOS Stream, and Fedora.
+**A practical troubleshooting guide for diagnosing and resolving common issues encountered while installing, configuring, and managing Apache HTTPD on RHEL, CentOS Stream, and Fedora.**
 
-This guide also covers static website hosting, SELinux, firewalld, network connectivity, and ngrok tunnelling.
+*This guide also covers static website hosting, SELinux, firewalld, network connectivity, and ngrok tunnelling.*
+
+<p>
+  <img src="https://img.shields.io/badge/Linux-RHEL%20%7C%20CentOS%20%7C%20Fedora-black?style=flat-square&logo=linux&logoColor=white" alt="Linux" />
+  <img src="https://img.shields.io/badge/Web%20Server-Apache%20HTTPD-red?style=flat-square&logo=apache&logoColor=white" alt="Apache HTTPD" />
+  <img src="https://img.shields.io/badge/Security-SELinux%20%7C%20firewalld-blue?style=flat-square" alt="SELinux and firewalld" />
+  <img src="https://img.shields.io/badge/Tunneling-ngrok-purple?style=flat-square&logo=ngrok&logoColor=white" alt="ngrok" />
+  <img src="https://img.shields.io/badge/Guide-Runbook%20%26%20Diagnostics-brightgreen?style=flat-square" alt="Diagnostics Runbook" />
+</p>
+
+<p>
+  <a href="#quick-symptom-finder">Symptom Finder</a> •
+  <a href="#1-httpd-service-issues">Service</a> •
+  <a href="#2-port-and-network-issues">Network</a> •
+  <a href="#3-website-access-issues">HTTP Errors</a> •
+  <a href="#5-selinux-issues">SELinux</a> •
+  <a href="#6-firewall-issues">Firewall</a> •
+  <a href="#8-ngrok-installation-and-authentication-issues">Ngrok</a> •
+  <a href="#11-quick-troubleshooting-commands">Cheat Sheet</a>
+</p>
+
+</div>
 
 ---
 
 ## Table of Contents
 
-1. [HTTPD Service Issues](#1-httpd-service-issues)
-2. [Port and Network Issues](#2-port-and-network-issues)
-3. [Website Access Issues](#3-website-access-issues)
-4. [DocumentRoot and Permission Issues](#4-documentroot-and-permission-issues)
-5. [SELinux Issues](#5-selinux-issues)
-6. [Firewall Issues](#6-firewall-issues)
-7. [Apache Configuration Issues](#7-apache-configuration-issues)
-8. [Ngrok Installation and Authentication Issues](#8-ngrok-installation-and-authentication-issues)
-9. [Ngrok Tunnel Issues](#9-ngrok-tunnel-issues)
-10. [Log Monitoring and Debugging](#10-log-monitoring-and-debugging)
-11. [Quick Troubleshooting Commands](#11-quick-troubleshooting-commands)
+| Category | Sections |
+|---|---|
+| **Service & Configuration** | 1. [HTTPD Service Issues](#1-httpd-service-issues)<br>7. [Apache Configuration Issues](#7-apache-configuration-issues) |
+| **Networking & Firewall** | 2. [Port and Network Issues](#2-port-and-network-issues)<br>6. [Firewall Issues](#6-firewall-issues) |
+| **Website, Permissions & SELinux** | 3. [Website Access Issues](#3-website-access-issues)<br>4. [DocumentRoot and Permission Issues](#4-documentroot-and-permission-issues)<br>5. [SELinux Issues](#5-selinux-issues) |
+| **Ngrok Tunneling** | 8. [Ngrok Installation and Authentication Issues](#8-ngrok-installation-and-authentication-issues)<br>9. [Ngrok Tunnel Issues](#9-ngrok-tunnel-issues) |
+| **Logs, Commands & Workflow** | 10. [Log Monitoring and Debugging](#10-log-monitoring-and-debugging)<br>11. [Quick Troubleshooting Commands](#11-quick-troubleshooting-commands)<br>• [Important Troubleshooting Workflow](#important-troubleshooting-workflow) |
+
+### Quick Symptom Finder
+
+Jump directly to the issue matching what you see in your terminal or browser:
+
+| Error / Symptom | Jump To |
+|---|---|
+| `Job for httpd.service failed` | [Issue 1.1: HTTPD service fails to start](#issue-11-httpd-service-fails-to-start) |
+| `AH00072: make_sock: could not bind to address` | [Issue 2.1: Port 80 is already in use](#issue-21-port-80-is-already-in-use) |
+| Works on `localhost`, fails from another PC | [Issue 2.3: Website works locally but not from another machine](#issue-23-website-works-locally-but-not-from-another-machine) |
+| Default Apache Test Page appears | [Issue 3.1: Apache Test Page appears instead of your website](#issue-31-apache-test-page-appears-instead-of-your-website) |
+| `403 Forbidden` | [Issue 3.2: Website displays 403 Forbidden](#issue-32-website-displays-403-forbidden) & [Issue 5.1: SELinux Issues](#issue-51-selinux-prevents-apache-from-accessing-website-files) |
+| `404 Not Found` | [Issue 3.3: Website displays 404 Not Found](#issue-33-website-displays-404-not-found) |
+| Port `8080` blocked by firewall | [Issue 6.2: Custom port 8080 is blocked](#issue-62-custom-port-8080-is-blocked) |
+| `Syntax error on line XX of httpd.conf` | [Issue 7.1: Apache configuration syntax error](#issue-71-apache-configuration-syntax-error) |
+| `ERR_NGROK_4018` | [Issue 8.2: ngrok authentication failed](#issue-82-ngrok-authentication-failed) |
+| ngrok reports `connection refused` | [Issue 9.2: ngrok reports connection refused](#issue-92-ngrok-reports-connection-refused) |
+| Public ngrok URL stopped working | [Issue 9.3: Public ngrok URL is no longer working](#issue-93-public-ngrok-url-is-no-longer-working) |
 
 ---
 
-# 1. HTTPD Service Issues
+## 1. HTTPD Service Issues
 
-## Issue 1.1: HTTPD service fails to start
+### Issue 1.1: HTTPD service fails to start
 
 **Error:**
 
@@ -86,11 +125,12 @@ Start HTTPD:
 systemctl restart httpd
 ```
 
-**Explanation:** Apache checks its configuration before starting. Even a small syntax error can prevent the service from starting.
+> [!NOTE]
+> **Explanation:** Apache checks its configuration before starting. Even a small syntax error can prevent the service from starting.
 
 ---
 
-## Issue 1.2: HTTPD service is inactive or stopped
+### Issue 1.2: HTTPD service is inactive or stopped
 
 **Diagnosis:**
 
@@ -126,11 +166,19 @@ active
 enabled
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 2. Port and Network Issues
+## 2. Port and Network Issues
 
-## Issue 2.1: Port 80 is already in use
+<div align="center">
+  <img src="../assets/diagrams/local-network-flow.svg" alt="Local Network Access Request Flow Diagram" width="100%" />
+</div>
+
+<br />
+
+### Issue 2.1: Port 80 is already in use
 
 **Error:**
 
@@ -206,11 +254,12 @@ Verify:
 ss -tulnp | grep ':8080'
 ```
 
-**Explanation:** Two different services cannot bind to the same IP address and TCP port combination under normal listening configurations.
+> [!NOTE]
+> **Explanation:** Two different services cannot bind to the same IP address and TCP port combination under normal listening configurations.
 
 ---
 
-## Issue 2.2: Port 8080 is already in use
+### Issue 2.2: Port 8080 is already in use
 
 **Diagnosis:**
 
@@ -234,7 +283,7 @@ Remember to update firewalld as well.
 
 ---
 
-## Issue 2.3: Website works locally but not from another machine
+### Issue 2.3: Website works locally but not from another machine
 
 **Possible Causes:**
 
@@ -293,13 +342,16 @@ Try accessing the website from another machine:
 http://SERVER_IP
 ```
 
-**Explanation:** Localhost testing only verifies local access. Remote access additionally requires network connectivity and permission for incoming traffic.
+> [!NOTE]
+> **Explanation:** Localhost testing only verifies local access. Remote access additionally requires network connectivity and permission for incoming traffic.
+
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
 
 ---
 
-# 3. Website Access Issues
+## 3. Website Access Issues
 
-## Issue 3.1: Apache Test Page appears instead of your website
+### Issue 3.1: Apache Test Page appears instead of your website
 
 **Possible Causes:**
 
@@ -348,11 +400,12 @@ Restart Apache:
 systemctl restart httpd
 ```
 
-**Explanation:** Apache serves content from the configured DocumentRoot. If your website files are stored elsewhere, Apache will not automatically find them.
+> [!NOTE]
+> **Explanation:** Apache serves content from the configured DocumentRoot. If your website files are stored elsewhere, Apache will not automatically find them.
 
 ---
 
-## Issue 3.2: Website displays 403 Forbidden
+### Issue 3.2: Website displays 403 Forbidden
 
 **Possible Causes:**
 
@@ -403,13 +456,14 @@ Verify the Apache directory configuration:
 </Directory>
 ```
 
-If SELinux is blocking access, configure the correct file context as explained in Section 5.
+If SELinux is blocking access, configure the correct file context as explained in [Section 5](#5-selinux-issues).
 
-**Explanation:** Apache needs permission to traverse directories and read website files. A 403 response can also indicate an SELinux or Apache access-control restriction.
+> [!NOTE]
+> **Explanation:** Apache needs permission to traverse directories and read website files. A 403 response can also indicate an SELinux or Apache access-control restriction.
 
 ---
 
-## Issue 3.3: Website displays 404 Not Found
+### Issue 3.3: Website displays 404 Not Found
 
 **Possible Causes:**
 
@@ -456,7 +510,7 @@ systemctl restart httpd
 
 ---
 
-## Issue 3.4: Website does not load in the browser
+### Issue 3.4: Website does not load in the browser
 
 **Diagnosis:**
 
@@ -496,11 +550,13 @@ Verify:
 5. SELinux permits Apache to read the website files.
 6. The browser is using the correct IP and port.
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 4. DocumentRoot and Permission Issues
+## 4. DocumentRoot and Permission Issues
 
-## Issue 4.1: Apache cannot access a custom DocumentRoot
+### Issue 4.1: Apache cannot access a custom DocumentRoot
 
 Suppose the configured DocumentRoot is:
 
@@ -547,7 +603,7 @@ Set suitable permissions:
 chmod 755 /var/www/mywebsite
 ```
 
-Configure SELinux context as explained in Section 5.
+Configure SELinux context as explained in [Section 5](#5-selinux-issues).
 
 Ensure Apache configuration includes:
 
@@ -569,7 +625,7 @@ systemctl restart httpd
 
 ---
 
-## Issue 4.2: Apache cannot find index.html
+### Issue 4.2: Apache cannot find index.html
 
 **Possible Causes:**
 
@@ -617,11 +673,13 @@ Ensure Apache has a suitable DirectoryIndex directive:
 DirectoryIndex index.html
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 5. SELinux Issues
+## 5. SELinux Issues
 
-## Issue 5.1: SELinux prevents Apache from accessing website files
+### Issue 5.1: SELinux prevents Apache from accessing website files
 
 **Symptoms:**
 
@@ -675,15 +733,15 @@ Verify:
 ls -ldZ /var/www/mywebsite
 ```
 
-**Explanation:**
-
-`httpd_sys_content_t` is an SELinux type that permits Apache to read static website content under the standard targeted policy.
-
-Do not disable SELinux to solve routine Apache permission problems.
+> [!IMPORTANT]
+> **Explanation:**
+> `httpd_sys_content_t` is an SELinux type that permits Apache to read static website content under the standard targeted policy.
+>
+> Do not disable SELinux to solve routine Apache permission problems.
 
 ---
 
-## Issue 5.2: semanage command not found
+### Issue 5.2: semanage command not found
 
 **Error:**
 
@@ -707,11 +765,13 @@ Verify:
 semanage --help
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 6. Firewall Issues
+## 6. Firewall Issues
 
-## Issue 6.1: Website is accessible locally but blocked remotely
+### Issue 6.1: Website is accessible locally but blocked remotely
 
 **Possible Cause:**
 
@@ -757,7 +817,7 @@ firewall-cmd --list-services
 
 ---
 
-## Issue 6.2: Custom port 8080 is blocked
+### Issue 6.2: Custom port 8080 is blocked
 
 **Cause:**
 
@@ -791,7 +851,7 @@ Expected output should include:
 
 ---
 
-## Issue 6.3: Removing an unnecessary firewall port
+### Issue 6.3: Removing an unnecessary firewall port
 
 If you no longer need port 8080:
 
@@ -811,11 +871,13 @@ Verify:
 firewall-cmd --list-ports
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 7. Apache Configuration Issues
+## 7. Apache Configuration Issues
 
-## Issue 7.1: Apache configuration syntax error
+### Issue 7.1: Apache configuration syntax error
 
 **Error:**
 
@@ -861,7 +923,7 @@ systemctl restart httpd
 
 ---
 
-## Issue 7.2: Apache does not load a configuration file from conf.d
+### Issue 7.2: Apache does not load a configuration file from conf.d
 
 **Possible Causes:**
 
@@ -920,11 +982,13 @@ Restart:
 systemctl restart httpd
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 8. Ngrok Installation and Authentication Issues
+## 8. Ngrok Installation and Authentication Issues
 
-## Issue 8.1: ngrok command not found
+### Issue 8.1: ngrok command not found
 
 **Error:**
 
@@ -954,7 +1018,7 @@ ngrok version
 
 Install ngrok using the official installation instructions:
 
-https://ngrok.com/docs/getting-started/
+<https://ngrok.com/docs/getting-started/>
 
 For RPM-based systems, use the official RPM installation method.
 
@@ -966,7 +1030,7 @@ ngrok version
 
 ---
 
-## Issue 8.2: ngrok authentication failed
+### Issue 8.2: ngrok authentication failed
 
 **Error:**
 
@@ -998,13 +1062,14 @@ Verify the configuration:
 ngrok config check
 ```
 
-Never publish your authentication token in GitHub repositories, screenshots, or public documentation.
-
-If a token is exposed, revoke or rotate it through your ngrok account.
+> [!WARNING]
+> Never publish your authentication token in GitHub repositories, screenshots, or public documentation.
+>
+> If a token is exposed, revoke or rotate it through your ngrok account.
 
 ---
 
-## Issue 8.3: ngrok configuration file not found
+### Issue 8.3: ngrok configuration file not found
 
 **Diagnosis:**
 
@@ -1016,7 +1081,7 @@ The configuration file location depends on the ngrok version and installation en
 
 Inspect the configuration location using the ngrok CLI documentation:
 
-https://ngrok.com/docs/agent/config/
+<https://ngrok.com/docs/agent/config/>
 
 **Solution:**
 
@@ -1032,11 +1097,19 @@ Then validate:
 ngrok config check
 ```
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# 9. Ngrok Tunnel Issues
+## 9. Ngrok Tunnel Issues
 
-## Issue 9.1: ngrok tunnel starts but website does not load
+<div align="center">
+  <img src="../assets/diagrams/ngrok-public-flow.svg" alt="Public Internet Access Using Ngrok Tunnel Flow Diagram" width="100%" />
+</div>
+
+<br />
+
+### Issue 9.1: ngrok tunnel starts but website does not load
 
 **Possible Causes:**
 
@@ -1081,13 +1154,12 @@ ngrok http 80
 
 Use the generated HTTPS forwarding URL in your browser.
 
-**Explanation:**
-
-ngrok forwards public requests to the local port specified in the command. If the specified local service is not running, the tunnel cannot serve the website successfully.
+> [!NOTE]
+> **Explanation:** ngrok forwards public requests to the local port specified in the command. If the specified local service is not running, the tunnel cannot serve the website successfully.
 
 ---
 
-## Issue 9.2: ngrok reports connection refused
+### Issue 9.2: ngrok reports connection refused
 
 **Possible Causes:**
 
@@ -1135,7 +1207,7 @@ ngrok http 8080
 
 ---
 
-## Issue 9.3: Public ngrok URL is no longer working
+### Issue 9.3: Public ngrok URL is no longer working
 
 **Possible Causes:**
 
@@ -1161,11 +1233,12 @@ ngrok http 8080
 
 Copy the newly generated forwarding URL.
 
-**Important:** With standard temporary ngrok endpoints, the public URL can change between tunnel sessions.
+> [!IMPORTANT]
+> With standard temporary ngrok endpoints, the public URL can change between tunnel sessions.
 
 ---
 
-## Issue 9.4: ngrok works locally but public URL is inaccessible
+### Issue 9.4: ngrok works locally but public URL is inaccessible
 
 **Diagnosis:**
 
@@ -1199,17 +1272,20 @@ Ensure:
 4. The tunnel targets the correct port.
 5. The ngrok agent has outbound internet connectivity.
 
-Remember that ngrok establishes an outbound connection, so you normally do not need to open the Apache port on your router or public firewall just to use the tunnel.
+> [!NOTE]
+> Remember that ngrok establishes an outbound connection, so you normally do not need to open the Apache port on your router or public firewall just to use the tunnel.
+
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
 
 ---
 
-# 10. Log Monitoring and Debugging
+## 10. Log Monitoring and Debugging
 
 Logs are one of the most important tools for Linux System Administrators.
 
 Apache maintains two primary logs.
 
-## 10.1 Access Log
+### 10.1 Access Log
 
 **Location:**
 
@@ -1241,14 +1317,14 @@ HTTP status code examples:
 
 | Status Code | Meaning |
 |---|---|
-| 200 | Successful request |
-| 301 | Permanent redirect |
-| 403 | Forbidden |
-| 404 | Not Found |
-| 500 | Internal Server Error |
-| 503 | Service Unavailable |
+| `200` | Successful request |
+| `301` | Permanent redirect |
+| `403` | Forbidden |
+| `404` | Not Found |
+| `500` | Internal Server Error |
+| `503` | Service Unavailable |
 
-## 10.2 Error Log
+### 10.2 Error Log
 
 **Location:**
 
@@ -1270,7 +1346,7 @@ Monitor:
 tail -f /var/log/httpd/error_log
 ```
 
-## 10.3 Systemd Logs
+### 10.3 Systemd Logs
 
 Check HTTPD logs:
 
@@ -1290,11 +1366,14 @@ Follow logs live:
 journalctl -u httpd -f
 ```
 
-**Best Practice:** When Apache fails to start or a website becomes unavailable, check the HTTPD service status, Apache error log, and systemd journal before changing configuration.
+> [!TIP]
+> **Best Practice:** When Apache fails to start or a website becomes unavailable, check the HTTPD service status, Apache error log, and systemd journal before changing configuration.
+
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
 
 ---
 
-# 11. Quick Troubleshooting Commands
+## 11. Quick Troubleshooting Commands
 
 | Task | Command |
 |---|---|
@@ -1326,11 +1405,26 @@ journalctl -u httpd -f
 | Start ngrok tunnel | `ngrok http 80` |
 | Start tunnel on 8080 | `ngrok http 8080` |
 
+<p align="right"><a href="#table-of-contents">↑ Back to Table of Contents</a></p>
+
 ---
 
-# Important Troubleshooting Workflow
+## Important Troubleshooting Workflow
 
 When a website is not accessible, follow this diagnostic sequence instead of randomly changing configurations.
+
+```mermaid
+flowchart LR
+    S1["1. Service<br/>systemctl status"] --> S2["2. Port<br/>ss -tulnp"]
+    S2 --> S3["3. Config<br/>httpd -t"]
+    S3 --> S4["4. Files<br/>DocumentRoot"]
+    S4 --> S5["5. Permissions<br/>755 / 644"]
+    S5 --> S6["6. SELinux<br/>ls -Z / restorecon"]
+    S6 --> S7["7. Firewall<br/>firewall-cmd"]
+    S7 --> S8["8. Network<br/>IP / Routing"]
+    S8 --> S9["9. Logs<br/>error_log / access_log"]
+    S9 --> S10["10. Ngrok<br/>Tunnel Target Port"]
+```
 
 1. **Check the service:** Is HTTPD running?
 2. **Check the port:** Is Apache listening on the expected TCP port?
@@ -1343,21 +1437,30 @@ When a website is not accessible, follow this diagnostic sequence instead of ran
 9. **Check logs:** What do Apache's access and error logs report?
 10. **Check ngrok:** Is the tunnel targeting the correct local port?
 
-## Final Note
+### Final Note
 
 This troubleshooting guide is intended as a practical reference for Linux System Administrators working with Apache HTTPD, static website hosting, Linux networking, SELinux, firewalld, and ngrok.
 
-**Security Reminder:**
-- Do not disable SELinux or firewalld as a permanent troubleshooting solution.
-- Avoid running Apache with unnecessarily broad file permissions.
-- Never expose sensitive files or administrative interfaces through public tunnels.
-- Never commit ngrok authentication tokens to GitHub.
-- Use HTTPS and appropriate authentication for applications handling sensitive information.
+> [!CAUTION]
+> **Security Reminder:**
+> - Do not disable SELinux or firewalld as a permanent troubleshooting solution.
+> - Avoid running Apache with unnecessarily broad file permissions.
+> - Never expose sensitive files or administrative interfaces through public tunnels.
+> - Never commit ngrok authentication tokens to GitHub.
+> - Use HTTPS and appropriate authentication for applications handling sensitive information.
 
-**Official References:**
+### Official References
 
-- Apache HTTP Server: https://httpd.apache.org/docs/
-- Red Hat Documentation: https://docs.redhat.com/
-- firewalld Documentation: https://firewalld.org/documentation/
-- SELinux Project: https://github.com/SELinuxProject
-- ngrok Documentation: https://ngrok.com/docs/
+- **Apache HTTP Server:** <https://httpd.apache.org/docs/>
+- **Red Hat Documentation:** <https://docs.redhat.com/>
+- **firewalld Documentation:** <https://firewalld.org/documentation/>
+- **SELinux Project:** <https://github.com/SELinuxProject>
+- **ngrok Documentation:** <https://ngrok.com/docs/>
+
+---
+
+<div align="center">
+
+[← Back to README](../README.md) • [Full Lab Guide](apache-httpd-static-website-ngrok-lab.md) • [↑ Back to Top](#apache-httpd-static-website--ngrok--troubleshooting-guide)
+
+</div>
