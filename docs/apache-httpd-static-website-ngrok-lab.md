@@ -2792,7 +2792,7 @@ I run `sudo ss -tlnp 'sport = :8080'`. It shows the listening socket and the pro
 
 * Error code reference: <https://ngrok.com/docs/errors>
 
-> \[!NOTE\]
+> [!NOTE]
 > Tools evolve. ngrok's installation methods, plan limits, and domain behavior change from time to time, so check the official ngrok documentation before relying on the details in Section 10. Test all commands on a lab machine before you use them in production.
 
 > **Navigation:** [← Back to README](../README.md) • [Troubleshooting Guide](troubleshooting.md) • [↑ Back to Top](#apache-httpd-static-website-lab-install-secure-and-publish-with-ngrok)
